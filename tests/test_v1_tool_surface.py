@@ -2,6 +2,7 @@
 """Regression contract for Guanlan's frozen 1.x agent tool surface."""
 
 from guanlan.tool_registry import (
+    V1_CORE_OUTPUT_FIELDS,
     V1_TOOL_SURFACE_SCHEMA_VERSION,
     V1_TOOL_SURFACE_STABILITY,
     list_agent_tools,
@@ -71,3 +72,13 @@ def test_v1_mcp_contract_marks_guarded_as_compatible_and_experimental_as_unstabl
     assert contracts["guanlan_investigate"]["execution_boundary"] == "bounded_best_effort"
     for name in {"guanlan_map", "guanlan_browser_assist_run", "guanlan_pulse", "guanlan_daily"}:
         assert contracts[name]["execution_boundary"] == "experimental_no_compatibility_guarantee"
+
+
+def test_v1_compatible_tools_publish_the_frozen_core_json_field_contract():
+    contracts = mcp_output_contracts()
+
+    assert set(V1_CORE_OUTPUT_FIELDS) == {
+        name for name, stability in EXPECTED_V1_TOOL_SURFACE.items() if stability in {"stable", "guarded"}
+    }
+    for name, fields in V1_CORE_OUTPUT_FIELDS.items():
+        assert contracts[name]["core_json_fields"] == list(fields)

@@ -6,6 +6,23 @@
 
 ## Unreleased
 
+## v0.10.12 - 2026-08-30
+
+### Added
+
+- 固化 0.10.10 的 21 个 stable/guarded 工具请求与核心输出 JSON 兼容基线，覆盖 required 字段、默认值、枚举、数值/数组边界、已记录核心字段和版本化输出契约。
+- 新增 `scripts/v1_compatibility_guard.py`，允许新增可选字段或放宽边界，但阻断删除旧字段、增加必填项、修改旧默认值和缩窄既有请求范围。
+- 隔离安装 smoke 新增 uv tool 路径和真实 MCP stdio 初始化/`tools/list` 验证；venv、uv tool、pipx 都必须从构建产物安装 `[mcp]` 并返回完整 25 工具。
+- 新增 tag 前分发预检：main 推送后先验证 Homebrew tap secret 的实际 push 权限，同一 commit 预检未通过时不得创建版本 tag。
+
+### Changed
+
+- 完整发布门禁新增 1.x 兼容检查；文档明确实验工具不进入 1.x 承诺，稳定等级以 25 工具冻结表为准。
+
+### Verification
+
+- 新增兼容门禁正向、破坏性收窄和 additive 扩展回归；完整发布门禁在本版本提交前执行。
+
 ## v0.10.11 - 2026-08-30
 
 ### Added

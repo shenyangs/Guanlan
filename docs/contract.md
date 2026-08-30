@@ -1,6 +1,6 @@
 # Guanlan Agent Contract
 
-This document records the fields Guanlan treats as stable for downstream agents, MCP clients, local HTTP clients, and RAG importers. Guanlan is still Alpha, so new fields may be added freely, but the fields below should not be removed, renamed, or silently narrowed without a changelog entry and release-gate update.
+This document records the fields Guanlan treats as stable for downstream agents, MCP clients, local HTTP clients, and RAG importers. During the 1.0 stabilization window, new optional fields may be added freely, but the fields below must not be removed, renamed, or silently narrowed without an explicit compatibility path.
 
 The frozen Guanlan 1.x agent tool names and stability levels are recorded in [Guanlan 1.0 Agent 工具稳定面](1.0-tool-surface.md). The machine-readable surface is `guanlan_tool_surface_v1`.
 
@@ -129,7 +129,9 @@ use a separate exact-host `configured_endpoint` policy and must not be fed arbit
 
 The local HTTP service exposes `GET /tools` as a read-only registry view so agents can verify the supported tool surface before calling `/search`, `/research`, `/hotnews`, `/feeds`, or `/archive/search`.
 
-Stable MCP tools include:
+The complete stable and guarded MCP set is frozen in [Guanlan 1.0 Agent 工具稳定面](1.0-tool-surface.md). The older summary below is retained only as a capability-oriented quick index; maturity and compatibility decisions must use the frozen table, not this abbreviated list.
+
+Core MCP tools include:
 
 - `guanlan_capabilities`
 - `guanlan_search`
@@ -139,7 +141,6 @@ Stable MCP tools include:
 - `guanlan_compare`
 - `guanlan_timeline`
 - `guanlan_dossier`
-- `guanlan_pulse`
 - `guanlan_hotnews`
 - `guanlan_feeds`
 - `guanlan_archive_search`

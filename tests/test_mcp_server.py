@@ -161,6 +161,9 @@ def test_mcp_output_contracts_are_additive_and_versioned_for_evidence_tools():
         "jina_read_contract_v1",
     ]
     assert "evidence_bundle_v1" in contracts["guanlan_research"]["schema_versions"]
+    assert "results[].url" in contracts["guanlan_search"]["core_json_fields"]
+    assert "extract_contract" in contracts["guanlan_read"]["core_json_fields"]
+    assert "boundary" in contracts["guanlan_dossier"]["core_json_fields"]
     compatible = {
         name
         for name, contract in contracts.items()

@@ -9,6 +9,7 @@ BRANCH="${GUANLAN_RELEASE_BRANCH:-main}"
 SKIP_GATE="${GUANLAN_RELEASE_SKIP_GATE:-0}"
 SKIP_SYNC="${GUANLAN_RELEASE_SKIP_SYNC:-0}"
 VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' pyproject.toml | head -1)"
+REPO="${GUANLAN_GITHUB_REPO:-shenyangs/Guanlan}"
 
 fail() {
   echo "publish-release failed: $*" >&2
@@ -38,6 +39,11 @@ if git ls-remote --exit-code --tags "$REMOTE" "$tag" >/dev/null 2>&1; then
 fi
 
 git push "$REMOTE" "HEAD:$BRANCH"
+release_sha="$(git rev-parse HEAD)"
+python3 scripts/wait_release_preflight.py \
+  --repo "$REPO" \
+  --sha "$release_sha" \
+  --branch "$BRANCH"
 git tag -a "$tag" -m "发布 Guanlan $tag"
 git push "$REMOTE" "$tag"
 

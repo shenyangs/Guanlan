@@ -29,8 +29,12 @@ def test_release_smoke_script_covers_install_paths():
 
     assert "pip install" in script
     assert "pipx install" in script
+    assert "uv tool install --force" in script
+    assert "[mcp]" in script
     assert "guanlan\" --version" in script
     assert "installed_read_smoke.py" in script
+    assert "installed_mcp_smoke.py" in script
+    assert "mcp config --client codex --format json" in script
     assert "install --env=auto" in script
     assert "guanlan\" status" in script
 
@@ -47,6 +51,7 @@ def test_release_gate_runs_full_quality_ladder():
     assert "uv build" in script
     assert "release_smoke.sh" in script
     assert "guanlan version" in script
+    assert "v1_compatibility_guard.py" in script
 
 
 def test_pre_release_status_checks_security_supported_line():
@@ -85,6 +90,26 @@ def test_publish_release_skip_sync_does_not_claim_complete_release():
 
     assert "push/tag complete; release sync skipped" in script
     assert "release incomplete: GUANLAN_RELEASE_SKIP_SYNC=1" in script
+
+
+def test_publish_release_waits_for_distribution_preflight_before_tagging():
+    script = (ROOT / "scripts" / "publish_release.sh").read_text(encoding="utf-8")
+
+    push_pos = script.index('git push "$REMOTE" "HEAD:$BRANCH"')
+    preflight_pos = script.index("scripts/wait_release_preflight.py")
+    tag_pos = script.index('git tag -a "$tag"')
+    assert push_pos < preflight_pos < tag_pos
+    assert "--sha \"$release_sha\"" in script
+
+
+def test_release_preflight_workflow_checks_homebrew_push_permission():
+    workflow = (ROOT / ".github" / "workflows" / "release-preflight.yml").read_text(encoding="utf-8")
+
+    assert "push:" in workflow
+    assert "main" in workflow
+    assert "HOMEBREW_TAP_GITHUB_TOKEN" in workflow
+    assert 'permissions.get("push") is not True' in workflow
+    assert "before release tag" in workflow
 
 
 def test_quality_gate_workflow_runs_full_release_quality_ladder():

@@ -5,46 +5,49 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 echo "== Guanlan release gate =="
-echo "1/14 pre-release status"
+echo "1/15 pre-release status"
 scripts/pre_release_status.sh
 
-echo "2/14 ruff"
+echo "2/15 ruff"
 uv run ruff check $(git ls-files '*.py')
 
-echo "3/14 pytest"
+echo "3/15 pytest"
 uv run pytest -q
 
-echo "4/14 foundational guard"
+echo "4/15 v1 compatibility guard"
+uv run python scripts/v1_compatibility_guard.py
+
+echo "5/15 foundational guard"
 uv run guanlan quality foundational
 
-echo "5/14 coverage guard"
+echo "6/15 coverage guard"
 uv run guanlan quality coverage
 
-echo "6/14 regression guard"
+echo "7/15 regression guard"
 uv run guanlan quality regression
 
-echo "7/14 robustness guard"
+echo "8/15 robustness guard"
 uv run guanlan quality robustness
 
-echo "8/14 backend fixture guard"
+echo "9/15 backend fixture guard"
 uv run guanlan quality backend-fixtures
 
-echo "9/14 benchmark"
+echo "10/15 benchmark"
 uv run guanlan eval benchmark
 
-echo "10/14 performance guard"
+echo "11/15 performance guard"
 uv run guanlan quality performance
 
-echo "11/14 eval suite"
+echo "12/15 eval suite"
 uv run guanlan eval suite run chinese-web-v1
 
-echo "12/14 deterministic reliability baseline"
+echo "13/15 deterministic reliability baseline"
 uv run python scripts/reliability_guard.py
 
-echo "13/14 build"
+echo "14/15 build"
 uv build
 
-echo "14/14 install smoke + version"
+echo "15/15 install smoke + version"
 scripts/release_smoke.sh
 uv run guanlan version
 

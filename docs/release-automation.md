@@ -42,10 +42,10 @@ GitHub 侧 workflow 已使用 OIDC（`id-token: write`），无需保存 PyPI AP
 
 1. 更新版本号，例如 `0.5.0 -> 0.5.1`。
 2. 更新 `CHANGELOG.md`。
-3. 运行完整本地发布闸门：`scripts/release_gate.sh`。它会先执行 `scripts/pre_release_status.sh`，确认版本、changelog、文档版本和工作区状态没有漂移；随后依次执行 `ruff`、全量 `pytest`、`guanlan quality foundational`、`guanlan quality coverage`、`guanlan quality regression`、`guanlan quality robustness`、`guanlan quality backend-fixtures`、`guanlan quality performance`、`guanlan eval benchmark`、`guanlan eval suite run chinese-web-v1`、`uv build`、安装 smoke 和版本核对。
+3. 运行完整本地发布闸门：`scripts/release_gate.sh`。它会先执行 `scripts/pre_release_status.sh`，确认版本、changelog、文档版本和工作区状态没有漂移；随后依次执行 `ruff`、全量 `pytest`、0.10.10→1.x 兼容门禁、`guanlan quality foundational`、`guanlan quality coverage`、`guanlan quality regression`、`guanlan quality robustness`、`guanlan quality backend-fixtures`、`guanlan quality performance`、`guanlan eval benchmark`、`guanlan eval suite run chinese-web-v1`、`uv build`、隔离 venv/uv tool/pipx 安装、真实 MCP stdio 握手和版本核对。
 4. 如果 `pre_release_status` 报告存在未提交文件，先判断这些文件是否属于本次发版；不要自动 revert 其他进程改动，也不要把未知半成品混入 release。只有本地诊断需要临时放行时，才使用 `GUANLAN_RELEASE_ALLOW_DIRTY=1 scripts/pre_release_status.sh`，正式发版不得依赖该放行。
 5. 提交代码。
-6. 使用发布脚本推送 `main` 并创建同版本 tag：
+6. 使用发布脚本推送 `main`。`release-preflight.yml` 会先验证 `HOMEBREW_TAP_GITHUB_TOKEN` 对 tap 仓库确有 push 权限；脚本看到同一 commit 的预检成功后才创建同版本 tag：
 
 ```bash
 scripts/publish_release.sh
@@ -64,6 +64,7 @@ scripts/publish_release.sh
    - Job `update-homebrew-tap`：更新 tap 仓库公式，并从 tap 真实安装一次确认版本。
 
 注意：PyPI 发布由 `v*` tag 触发。只推 `main` 不会发布 PyPI，也不会让 `uv tool install --upgrade guanlan` 拿到新版本。
+如果 Homebrew tap secret 缺失、失效或只有读取权限，发布脚本会停在 main 已推送但 tag 尚未创建的安全位置；修复 secret 后手动重跑同一 commit 的 `release-preflight`，再重新运行发布脚本即可，不要手工越过 tag 前门禁。
 
 ## 同步开关
 
