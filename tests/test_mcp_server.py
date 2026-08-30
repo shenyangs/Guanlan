@@ -161,7 +161,20 @@ def test_mcp_output_contracts_are_additive_and_versioned_for_evidence_tools():
         "jina_read_contract_v1",
     ]
     assert "evidence_bundle_v1" in contracts["guanlan_research"]["schema_versions"]
-    assert all(contract["additive_fields_only"] is True for contract in contracts.values())
+    compatible = {
+        name
+        for name, contract in contracts.items()
+        if contract["stability"] in {"stable", "guarded"}
+    }
+    experimental = {
+        name
+        for name, contract in contracts.items()
+        if contract["stability"] == "experimental"
+    }
+    assert all(contracts[name]["additive_fields_only"] is True for name in compatible)
+    assert all(contracts[name]["backward_compatible_1x"] is True for name in compatible)
+    assert all(contracts[name]["additive_fields_only"] is False for name in experimental)
+    assert all(contracts[name]["backward_compatible_1x"] is False for name in experimental)
 
 
 def test_mcp_config_outputs_copyable_server_config():

@@ -1230,6 +1230,7 @@ def _check_tool_registry_contract() -> list[dict[str, Any]]:
     from guanlan.serve import dispatch_request
     from guanlan.tool_registry import (
         CORE_AGENT_TOOLS,
+        V1_TOOL_SURFACE_STABILITY,
         http_routes,
         mcp_projection_defaults,
     )
@@ -1261,6 +1262,12 @@ def _check_tool_registry_contract() -> list[dict[str, Any]]:
         if ("mcp" in tool.surfaces or "http" in tool.surfaces)
         and not (tool.to_dict().get("request_schema") or {}).get("type")
     )
+    actual_stability = {tool.name: tool.stability for tool in CORE_AGENT_TOOLS}
+    stability_drift = {
+        name: {"expected": V1_TOOL_SURFACE_STABILITY.get(name), "actual": actual_stability.get(name)}
+        for name in sorted(set(V1_TOOL_SURFACE_STABILITY) | set(actual_stability))
+        if V1_TOOL_SURFACE_STABILITY.get(name) != actual_stability.get(name)
+    }
     ok = (
         not missing
         and not extra_mcp
@@ -1271,6 +1278,7 @@ def _check_tool_registry_contract() -> list[dict[str, Any]]:
         and not low_limits
         and not missing_projection
         and not missing_schema
+        and not stability_drift
     )
     return [
         {
@@ -1281,6 +1289,7 @@ def _check_tool_registry_contract() -> list[dict[str, Any]]:
                 f"mcp_missing={missing}, mcp_extra={extra_mcp}, "
                 f"http_missing={http_missing}, http_extra={http_extra}, low_limits={low_limits}, "
                 f"missing_projection={missing_projection}, missing_schema={missing_schema}, "
+                f"stability_drift={stability_drift}, "
                 f"registry={len(CORE_AGENT_TOOLS)}, mcp={len(mcp_names)}, http_routes={len(registered_http_routes)}"
             ),
         }

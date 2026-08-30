@@ -2,6 +2,8 @@
 
 This document records the fields Guanlan treats as stable for downstream agents, MCP clients, local HTTP clients, and RAG importers. Guanlan is still Alpha, so new fields may be added freely, but the fields below should not be removed, renamed, or silently narrowed without a changelog entry and release-gate update.
 
+The frozen Guanlan 1.x agent tool names and stability levels are recorded in [Guanlan 1.0 Agent 工具稳定面](1.0-tool-surface.md). The machine-readable surface is `guanlan_tool_surface_v1`.
+
 ## Principles
 
 - Keep output broad enough for agents: default research/search pools should not shrink below the documented limits.

@@ -157,7 +157,7 @@ guanlan read "https://example.com/" --backend direct --no-fallback-search --form
 guanlan status
 ```
 
-看到 `观澜 / Guanlan v0.10.10`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.10.11`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
 
 ## 给 Agent 复制的安装指令
 
@@ -202,6 +202,7 @@ guanlan status
 | 精选信源包 | [Source Packs](docs/source-packs.md) |
 | 热点目录接入 | [热点目录接入](docs/hotboard-api.md) |
 | 输出字段稳定契约 | [Contract](docs/contract.md) |
+| 1.0 Agent 工具稳定面 | [1.0 Tool Surface](docs/1.0-tool-surface.md) |
 | 中文互联网设计依据 | [China-Aware Web Rationale](docs/chinese-web-design.md) |
 | 发版和质量闸门 | [Release Automation](docs/release-automation.md) / [Quality Test Plan](docs/quality-test-plan.md) |
 | 可复跑质量证据 | [Public Quality Report](docs/benchmark-report.md) / [Latest JSON](docs/reports/latest-quality.json) |

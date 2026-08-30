@@ -104,7 +104,7 @@
     },
     "warned_case_ids": []
   },
-  "generated_at": "2026-08-30T08:43:26Z",
+  "generated_at": "2026-08-30T09:21:56Z",
   "legacy_inventory": {
     "buckets": {
       "compat": [
@@ -948,5 +948,5 @@
     "total_cases": 162
   },
   "schema_version": "guanlan_quality_report_v1",
-  "version": "0.10.10"
+  "version": "0.10.11"
 }

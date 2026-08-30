@@ -31,6 +31,41 @@ from guanlan.limits import (
     MAX_SEARCH_LIMIT,
 )
 
+V1_TOOL_SURFACE_SCHEMA_VERSION = "guanlan_tool_surface_v1"
+
+# This map is the 1.x compatibility anchor. Changing a name or stability level
+# is a release-contract decision and must update the matching regression tests
+# and public contract documentation.
+V1_TOOL_SURFACE_STABILITY: dict[str, str] = {
+    "guanlan_status": "stable",
+    "guanlan_capabilities": "stable",
+    "guanlan_agent": "stable",
+    "guanlan_search": "stable",
+    "guanlan_map": "experimental",
+    "guanlan_stock": "stable",
+    "guanlan_route": "stable",
+    "guanlan_workflow": "stable",
+    "guanlan_page_diagnose": "stable",
+    "guanlan_browser_assist_plan": "stable",
+    "guanlan_browser_assist_run": "experimental",
+    "guanlan_recipe": "stable",
+    "guanlan_read": "stable",
+    "guanlan_research": "guarded",
+    "guanlan_investigate": "guarded",
+    "guanlan_compare": "stable",
+    "guanlan_timeline": "stable",
+    "guanlan_dossier": "stable",
+    "guanlan_hotnews": "stable",
+    "guanlan_pulse": "experimental",
+    "guanlan_feeds": "stable",
+    "guanlan_daily": "experimental",
+    "guanlan_archive_search": "stable",
+    "guanlan_archive_context": "stable",
+    "guanlan_archive_verify": "stable",
+}
+
+V1_COMPATIBLE_STABILITIES = frozenset({"stable", "guarded"})
+
 
 @dataclass(frozen=True)
 class AgentTool:
@@ -64,6 +99,7 @@ class AgentTool:
         payload["service_entrypoint"] = self.service_entrypoint or _DEFAULT_SERVICE_ENTRYPOINTS.get(self.name, "")
         payload["default_limit"] = self.default_limit or self.min_default_limit
         payload["http_routes"] = [route for route in (self.http_route, *self.http_aliases) if route]
+        payload["compatibility_policy"] = _compatibility_policy(self.stability)
         payload["tool_policy"] = {
             "when_to_use": list(self.when_to_use),
             "avoid_when": list(self.avoid_when),
@@ -75,6 +111,23 @@ class AgentTool:
             "requires_user_authorization": self.requires_user_authorization,
         }
         return payload
+
+
+def _compatibility_policy(stability: str) -> dict[str, object]:
+    compatible = stability in V1_COMPATIBLE_STABILITIES
+    return {
+        "schema_version": V1_TOOL_SURFACE_SCHEMA_VERSION,
+        "stability": stability,
+        "backward_compatible_1x": compatible,
+        "additive_fields_only": compatible,
+        "execution_boundary": (
+            "bounded_best_effort"
+            if stability == "guarded"
+            else "contract_stable"
+            if stability == "stable"
+            else "experimental_no_compatibility_guarantee"
+        ),
+    }
 
 
 _DEFAULT_CLI_HANDLERS = {
@@ -843,6 +896,31 @@ def list_agent_tools() -> list[dict[str, object]]:
     return [tool.to_dict() for tool in CORE_AGENT_TOOLS]
 
 
+def v1_tool_surface_contract() -> dict[str, object]:
+    """Return the frozen 1.x tool names, stability levels, and compatibility policy."""
+    tools = []
+    for tool in CORE_AGENT_TOOLS:
+        payload = tool.to_dict()
+        tools.append(
+            {
+                "name": tool.name,
+                "surfaces": list(tool.surfaces),
+                "stability": tool.stability,
+                "command": tool.command,
+                "http_routes": payload["http_routes"],
+                "compatibility_policy": payload["compatibility_policy"],
+            }
+        )
+    return {
+        "schema_version": V1_TOOL_SURFACE_SCHEMA_VERSION,
+        "tool_count": len(tools),
+        "stable_count": sum(item["stability"] == "stable" for item in tools),
+        "guarded_count": sum(item["stability"] == "guarded" for item in tools),
+        "experimental_count": sum(item["stability"] == "experimental" for item in tools),
+        "tools": tools,
+    }
+
+
 def http_routes() -> set[str]:
     return {route for tool in CORE_AGENT_TOOLS for route in (tool.http_route, *tool.http_aliases) if route}
 
@@ -881,9 +959,16 @@ def mcp_output_contracts() -> dict[str, dict[str, object]]:
             schema_versions = ["evidence_bundle_v1", "claim_ledger_v1"]
         elif tool.name == "guanlan_agent":
             schema_versions = ["agent_plan_v2"]
+        policy = _compatibility_policy(tool.stability)
         contracts[tool.name] = {
-            "transport": "text_content", "json_when_requested": True,
-            "schema_versions": schema_versions, "additive_fields_only": True,
+            "transport": "text_content",
+            "json_when_requested": True,
+            "schema_versions": schema_versions,
+            "surface_schema_version": V1_TOOL_SURFACE_SCHEMA_VERSION,
+            "stability": tool.stability,
+            "backward_compatible_1x": policy["backward_compatible_1x"],
+            "additive_fields_only": policy["additive_fields_only"],
+            "execution_boundary": policy["execution_boundary"],
             "error_transport": "text_content",
         }
     return contracts
