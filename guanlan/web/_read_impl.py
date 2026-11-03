@@ -118,6 +118,9 @@ def read_url_with_trace(
     extract = (extract or "article").lower()
     if extract not in {"article", "text", "metadata", "links"}:
         raise ValueError("extract must be one of: article, text, metadata, links")
+    backend = (backend or "auto").lower()
+    if backend == "defuddle" and extract != "article":
+        raise ValueError("defuddle supports --extract article only; use --backend direct for other extract modes")
 
     if cache_ttl and cache_ttl > 0 and use_cache and not watch:
         cache_key = base._cache_key(
@@ -180,7 +183,6 @@ def read_url_with_trace(
             )
             return _attach_read_evidence(packet)
 
-    backend = (backend or "auto").lower()
     errors: list[str] = []
     raw_errors: list[str] = []
     attempts: list[dict[str, Any]] = []
@@ -277,9 +279,15 @@ def read_url_with_trace(
             )
             if backend == "jina":
                 raise
-    if not text and backend in ("auto", "direct"):
+    if not text and backend in ("auto", "direct", "defuddle"):
+        local_backend = "defuddle" if backend == "defuddle" else "direct"
         try:
-            candidate = base._call_read_direct(request_url, extract=extract)
+            if local_backend == "defuddle":
+                from guanlan.defuddle_reader import read_defuddle_url
+
+                candidate = read_defuddle_url(request_url)
+            else:
+                candidate = base._call_read_direct(request_url, extract=extract)
             candidate_quality = assess_read_quality(candidate)
             if backend == "auto" and base._read_should_fallback(candidate_quality, strict=strict):
                 errors.append("direct: weak or blocked content")
@@ -290,23 +298,23 @@ def read_url_with_trace(
                 )
             else:
                 text = candidate
-                selected_backend = "direct"
+                selected_backend = local_backend
                 attempts.append(
-                    {"backend": "direct", "status": "ok", "chars": len(candidate), "quality": candidate_quality}
+                    {"backend": local_backend, "status": "ok", "chars": len(candidate), "quality": candidate_quality}
                 )
         except Exception as e:
-            diagnostic = diagnose_network_error(e, source="direct", operation="read_page")
-            errors.append(f"direct: {diagnostic['category']}")
-            raw_errors.append(f"direct: {e}")
+            diagnostic = diagnose_network_error(e, source=local_backend, operation="read_page")
+            errors.append(f"{local_backend}: {diagnostic['category']}")
+            raw_errors.append(f"{local_backend}: {e}")
             attempts.append(
                 {
-                    "backend": "direct",
+                    "backend": local_backend,
                     "status": "error",
                     "error": diagnostic["category"],
                     "network_diagnostic": diagnostic,
                 }
             )
-            if backend == "direct":
+            if backend in {"direct", "defuddle"}:
                 raise
     if not text and backend == "auto" and jina_weak_text and direct_weak_text:
         from guanlan.jina_reader import diagnose_jina_error, should_attempt_safe_repair

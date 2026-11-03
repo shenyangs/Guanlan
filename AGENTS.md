@@ -96,6 +96,13 @@ page-body citation. `status=context_only` means the output is search-context fal
 are internal routing hints for Agent review and should be phrased to users as "needs page evidence /
 needs representative read", not as a Guanlan error.
 
+Optional Defuddle rule: for public HTML needing code/table/link preservation, explicitly select
+`read --backend defuddle` or `--read-backend defuddle` for representative reads. Require Node.js and
+Defuddle `>=0.19.6,<0.20` in the host PATH (`npm install -g defuddle@0.19.6`), article extraction only.
+Guanlan owns public URL validation and HTML fetching; the local parser disables asynchronous
+supplementary fetching. Do not enable it in `auto`, use it for rendering/login/subtitles, or bypass
+`extract_contract.can_cite_as_page_body` when citing results.
+
 Jina compatibility rule: keep the default hosted Jina request in compatibility mode (`text/plain`,
 upstream default engine, default content response). Do not silently enable Jina `agent` preset,
 frontmatter, markdown chunking, browser engine, token truncation, Cookie forwarding, proxy credentials,

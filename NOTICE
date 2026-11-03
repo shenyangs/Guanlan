@@ -24,4 +24,12 @@ License: MIT License
 Source: https://github.com/ourongxing/newsnow
 License text: https://github.com/ourongxing/newsnow/blob/main/LICENSE
 
+Defuddle (optional external runtime)
+-----------------------------------
+
+License: MIT License
+Source: https://github.com/kepano/defuddle
+License text: https://github.com/kepano/defuddle/blob/0.19.6/LICENSE
+Installed separately through npm; no Defuddle source is bundled with Guanlan.
+
 See docs/SOURCE_ATTRIBUTION.md for the project-level source attribution notes.

@@ -303,7 +303,7 @@ def main():
     diagnose_sub = p_diagnose.add_subparsers(dest="diagnose_command", help="Diagnosis commands")
     p_diagnose_page = diagnose_sub.add_parser("page", help="Diagnose one public page for evidence usability")
     p_diagnose_page.add_argument("url", nargs="?", default="", help="URL to diagnose")
-    p_diagnose_page.add_argument("--backend", choices=["auto", "jina", "direct"], default="auto", help="Read backend")
+    p_diagnose_page.add_argument("--backend", choices=["auto", "jina", "direct", "defuddle"], default="auto", help="Read backend")
     p_diagnose_page.add_argument("--max-chars", type=int, default=4000, help="Maximum chars to inspect")
     p_diagnose_page.add_argument("--fallback-search", action="store_true", default=True, help="Allow search context fallback")
     p_diagnose_page.add_argument("--no-fallback-search", action="store_false", dest="fallback_search", help="Disable search fallback")
@@ -459,7 +459,7 @@ def main():
                        help="Per-source fetch timeout in seconds")
     p_map.add_argument("--read-top", type=int, default=0,
                        help="Read the top N discovered URLs immediately (0-5); default is URL discovery only")
-    p_map.add_argument("--read-backend", choices=["auto", "jina", "direct"], default="auto",
+    p_map.add_argument("--read-backend", choices=["auto", "jina", "direct", "defuddle"], default="auto",
                        help="Backend used when --read-top is greater than 0")
     p_map.add_argument("--max-read-chars", type=int, default=4000,
                        help="Maximum characters per representative read when --read-top is used")
@@ -504,7 +504,7 @@ def main():
                             help="Curated China source scope, e.g. party_central, local_official, ecommerce, wps_office")
     p_research.add_argument("--search-backend", default="auto",
                             help="Search backend: auto, duckduckgo, bing, baidu, anysearch, wechat-sogou, or plugin:name")
-    p_research.add_argument("--read-backend", choices=["auto", "jina", "direct"],
+    p_research.add_argument("--read-backend", choices=["auto", "jina", "direct", "defuddle"],
                             default="auto", help="Read backend for selected evidence")
     p_research.add_argument("--read-top", type=int, default=None,
                             help="How many representative results to read; use 0 for search-only; defaults to preset value")
@@ -542,7 +542,7 @@ def main():
                                help="Investigation budget: light=route+research, standard=add scoped/read, deep=more sidecar views")
     p_investigate.add_argument("--dry-run", action="store_true", help="Explain planned steps without search/read network calls")
     p_investigate.add_argument("--search-backend", default="auto", help="Search backend")
-    p_investigate.add_argument("--read-backend", choices=["auto", "jina", "direct"], default="auto", help="Read backend")
+    p_investigate.add_argument("--read-backend", choices=["auto", "jina", "direct", "defuddle"], default="auto", help="Read backend")
     p_investigate.add_argument("--max-read-chars", type=int, default=None, help="Maximum characters per read excerpt")
     p_investigate.add_argument("--advisor", action="store_true", help="Append advisor rules; default is enabled for investigate")
     p_investigate.add_argument("--no-advisor", action="store_true", help="Disable advisor rules")
@@ -576,7 +576,7 @@ def main():
     p_compare.add_argument("--limit", type=int, default=DEFAULT_RESEARCH_LIMIT, help="Search pool per subject")
     p_compare.add_argument("--read-top", type=int, default=0, help="Representative URLs to read per subject")
     p_compare.add_argument("--search-backend", default="auto", help="Search backend")
-    p_compare.add_argument("--read-backend", choices=["auto", "jina", "direct"], default="auto", help="Read backend")
+    p_compare.add_argument("--read-backend", choices=["auto", "jina", "direct", "defuddle"], default="auto", help="Read backend")
     p_compare.add_argument("--max-read-chars", type=int, default=None, help="Maximum characters per read excerpt")
     p_compare.add_argument("--select-top", type=int, default=6, help="Representative evidence items per subject")
     p_compare.add_argument("--format", choices=["markdown", "json", "context"], default="markdown", help="Output format")
@@ -590,7 +590,7 @@ def main():
     p_timeline.add_argument("--limit", type=int, default=80, help="Broad search pool size")
     p_timeline.add_argument("--read-top", type=int, default=0, help="Representative URLs to read")
     p_timeline.add_argument("--search-backend", default="auto", help="Search backend")
-    p_timeline.add_argument("--read-backend", choices=["auto", "jina", "direct"], default="auto", help="Read backend")
+    p_timeline.add_argument("--read-backend", choices=["auto", "jina", "direct", "defuddle"], default="auto", help="Read backend")
     p_timeline.add_argument("--max-read-chars", type=int, default=None, help="Maximum characters per read excerpt")
     p_timeline.add_argument("--max-events", type=int, default=20, help="Maximum dated events to return")
     p_timeline.add_argument("--order", choices=["desc", "asc"], default="desc", help="Event order")
@@ -606,7 +606,7 @@ def main():
     p_dossier.add_argument("--limit", type=int, default=80, help="Broad search pool size")
     p_dossier.add_argument("--read-top", type=int, default=2, help="Representative URLs to read")
     p_dossier.add_argument("--search-backend", default="auto", help="Search backend")
-    p_dossier.add_argument("--read-backend", choices=["auto", "jina", "direct"], default="auto", help="Read backend")
+    p_dossier.add_argument("--read-backend", choices=["auto", "jina", "direct", "defuddle"], default="auto", help="Read backend")
     p_dossier.add_argument("--max-read-chars", type=int, default=2400, help="Maximum characters per read excerpt")
     p_dossier.add_argument("--select-top", type=int, default=10, help="Representative evidence items")
     p_dossier.add_argument("--format", choices=["markdown", "json", "context"], default="markdown", help="Output format")
@@ -627,7 +627,7 @@ def main():
     p_yinshen.add_argument("--angle-read-top", type=int, default=0, help="Representative URLs to read per angle")
     p_yinshen.add_argument("--angles", type=int, default=5, help="Number of extension angles, clamped to 1-8")
     p_yinshen.add_argument("--search-backend", default="auto", help="Search backend")
-    p_yinshen.add_argument("--read-backend", choices=["auto", "jina", "direct"], default="auto", help="Read backend")
+    p_yinshen.add_argument("--read-backend", choices=["auto", "jina", "direct", "defuddle"], default="auto", help="Read backend")
     p_yinshen.add_argument("--max-read-chars", type=int, default=None, help="Maximum characters per read excerpt")
     p_yinshen.add_argument("--select-top", type=int, default=12, help="Representative base evidence items")
     p_yinshen.add_argument("--plan-only", action="store_true", help="Build the angle map and queries without running per-angle deep searches")
@@ -670,7 +670,7 @@ def main():
     p_prompt.add_argument("--sites", default="", help="Comma-separated domains for platform-directed research")
     p_prompt.add_argument("--scope", default="", help="Curated China source scope")
     p_prompt.add_argument("--search-backend", default="auto", help="Search backend")
-    p_prompt.add_argument("--read-backend", choices=["auto", "jina", "direct"], default="auto",
+    p_prompt.add_argument("--read-backend", choices=["auto", "jina", "direct", "defuddle"], default="auto",
                           help="Read backend for selected evidence")
     p_prompt.add_argument("--read-top", type=int, default=2,
                           help="Representative URLs to read into the prompt")
@@ -704,7 +704,7 @@ def main():
                          help="Region profile")
     p_pulse.add_argument("--read-top", type=int, default=0,
                          help="Optional representative URLs to read; default 0 keeps pulse search-only")
-    p_pulse.add_argument("--read-backend", choices=["auto", "jina", "direct"],
+    p_pulse.add_argument("--read-backend", choices=["auto", "jina", "direct", "defuddle"],
                          default="auto", help="Read backend for optional evidence reads")
     p_pulse.add_argument("--max-read-chars", type=int, default=1600,
                          help="Maximum characters per optional read")
@@ -763,7 +763,7 @@ def main():
     p_daily.add_argument("--feeds-limit", type=int, default=20, help="Feed candidate count before daily selection")
     p_daily.add_argument("--hotnews-limit", type=int, default=20, help="Hotnews candidate count before daily selection")
     p_daily.add_argument("--read-top", type=int, default=3, help="Representative daily URLs to read; use 0 to keep search-only")
-    p_daily.add_argument("--read-backend", choices=["auto", "jina", "direct"], default="auto", help="Read backend for representative daily URLs")
+    p_daily.add_argument("--read-backend", choices=["auto", "jina", "direct", "defuddle"], default="auto", help="Read backend for representative daily URLs")
     p_daily.add_argument("--max-read-chars", type=int, default=1800, help="Maximum characters per representative daily read")
     p_daily.add_argument("--overflow-limit", type=int, default=20, help="How many non-selected daily candidates to list at the bottom; use 0 to hide")
     p_daily.add_argument("--time-window", choices=["today", "24h", "3d", "7d"], default="3d", help="Freshness window for using today/latest language")
@@ -853,8 +853,8 @@ def main():
                         help="File containing one URL per line when using `read batch`")
     p_read.add_argument("--max-chars", type=int, default=0,
                         help="Truncate output to this many characters")
-    p_read.add_argument("--backend", choices=["auto", "jina", "direct"], default="auto",
-                        help="Read backend: auto tries Jina Reader then direct HTML fallback")
+    p_read.add_argument("--backend", choices=["auto", "jina", "direct", "defuddle"], default="auto",
+                        help="Read backend: auto tries Jina then direct; defuddle is optional local Markdown extraction (article only)")
     p_read.add_argument("--format", choices=["markdown", "json", "context", "prompt"], default="markdown",
                         help="Output format for batch reads")
     p_read.add_argument("--question", default="",
@@ -926,7 +926,7 @@ def main():
                                help="File containing one URL per line when target is 'batch'")
     p_archive_add.add_argument("--max-chars", type=int, default=0,
                                help="Truncate each read to this many characters before archiving")
-    p_archive_add.add_argument("--backend", choices=["auto", "jina", "direct"], default="auto",
+    p_archive_add.add_argument("--backend", choices=["auto", "jina", "direct", "defuddle"], default="auto",
                                help="Read backend used before archiving")
     p_archive_add.add_argument("--fallback-search", action=argparse.BooleanOptionalAction, default=True,
                                help="Use public search context when direct reading fails")
@@ -1116,7 +1116,7 @@ def main():
     p_archive_ingest.add_argument("--profile", choices=VALID_PROFILES, default="china", help="Region profile")
     p_archive_ingest.add_argument(
         "--read-backend",
-        choices=["auto", "jina", "direct"],
+        choices=["auto", "jina", "direct", "defuddle"],
         default="direct",
         help="Read backend for optional --read-top enrichment; direct is faster and avoids Jina stalls",
     )

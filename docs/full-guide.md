@@ -231,7 +231,7 @@ guanlan version
 guanlan doctor
 ```
 
-看到 `观澜 / Guanlan v0.10.12`，并且 `doctor` 通过基础自检，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.10.13`，并且 `doctor` 通过基础自检，就说明基础部署成功。
 
 如果 Homebrew 装出来的版本低于这里标注的版本，通常是 tap 或本地缓存滞后。先运行：
 
@@ -760,6 +760,24 @@ guanlan read "https://example.com/article" --format context
 ```bash
 guanlan read "https://example.com/article" --backend direct --max-chars 12000
 ```
+
+#### 可选：Defuddle 本地提取
+
+技术文档或长文章需要保留代码缩进、列表、表格和相对链接时，可显式选择 Defuddle：
+
+```bash
+npm install -g defuddle@0.19.6
+guanlan read "https://example.com/article" --backend defuddle --format json
+guanlan research "研究问题" --read-top 2 --read-backend defuddle
+```
+
+需先安装 Node.js，并让 `node` 和 `defuddle` 出现在运行观澜的同一 PATH 中；MCP/HTTP 宿主也需继承该 PATH。本轮核验 `0.19.6`，当前支持 `>=0.19.6,<0.20`，不增加 Python 必装依赖。缺少依赖或版本不符时，命令给出安装提示。
+
+观澜仍负责公开 URL 校验、重定向检查和限量下载，随后通过 stdin 将 HTML 交给本地 Node 进程。提取器关闭异步补抓及补充 fetch，不运行页面脚本，也不读取浏览器会话。HTML 输入上限 2 MiB，转换结果上限 4 MiB，转换时间最多 15 秒，超时或调用被中断时回收子进程。
+
+此后端只支持 `--extract article`；`metadata`、`links` 和 `text` 模式继续选择 `direct`。`auto` 仍按原有 Jina/direct 路径读取，不自动启动 Defuddle。动态应用、登录墙和视频字幕不属于此后端的能力；离线视频嵌入仍只是线索。能否引用仍以 `extract_contract.can_cite_as_page_body` 为准，缺正文时先做页面诊断。
+
+#### 读取诊断与其他选项
 
 如果要排查正文为什么脏、为什么走了某个后端，打开 trace：
 

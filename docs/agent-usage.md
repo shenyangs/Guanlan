@@ -525,6 +525,8 @@ guanlan read "https://example.com/article" --max-chars 12000
 guanlan read "https://example.com/article" --backend direct --max-chars 12000
 ```
 
+如果公开 HTML 中的代码、表格或链接需要更完整保留，可按需安装 `npm install -g defuddle@0.19.6`，再运行 `guanlan read "URL" --backend defuddle --format json`。要求 Node.js 与 Defuddle 在宿主 PATH，支持 `>=0.19.6,<0.20`；只用于 `extract=article`，不补抓第三方页面或字幕。MCP/HTTP 的 `backend`、研究命令的 `read_backend`/`--read-backend` 同样支持 `defuddle`。引用仍检查 `extract_contract.can_cite_as_page_body`，弱正文先诊断。安装和边界详见[完整手册](full-guide.md#可选defuddle-本地提取)。
+
 默认 `guanlan read` 在 `auto` 模式下保持兼容读取和原有降级顺序；只有两个普通读取都确认拿到动态页壳时，才插入一次有界修复：
 
 ```text

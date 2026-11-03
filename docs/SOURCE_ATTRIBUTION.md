@@ -42,6 +42,18 @@ or source-routing model.
 - License note: repository documentation described MIT licensing at review time;
   Guanlan does not vendor its skill text or code.
 
+## Defuddle
+
+- Project: Defuddle
+- Role in Guanlan: optional local HTML-to-Markdown parser, selected explicitly with
+  `read --backend defuddle`; installed separately through npm.
+- Reviewed version: 0.19.6 (2026-11-03); supported range `>=0.19.6,<0.20`.
+- License: MIT License
+- Source: <https://github.com/kepano/defuddle>
+- License: <https://github.com/kepano/defuddle/blob/0.19.6/LICENSE>
+- Code copied into Guanlan: none. The adapter invokes the separately installed
+  package on Guanlan-fetched HTML with supplementary fetching disabled.
+
 ## Distribution
 
 Guanlan release artifacts should include:

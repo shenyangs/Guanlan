@@ -581,7 +581,7 @@ def _bounded_int(value: Any, minimum: int, maximum: int) -> int:
 
 def _normalize_read_backend(value: str) -> str:
     backend = str(value or "auto").strip().lower()
-    return backend if backend in {"auto", "jina", "direct"} else "auto"
+    return backend if backend in {"auto", "jina", "direct", "defuddle"} else "auto"
 
 
 def _strip_www(host: str) -> str:

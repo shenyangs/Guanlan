@@ -1,0 +1,285 @@
+{
+  "schema_version": "read_backend_comparison_v1",
+  "generated_at": "2026-11-03T04:13:54.446391+00:00",
+  "guanlan_version": "0.10.12",
+  "defuddle_version": "0.19.6",
+  "method": "direct and Defuddle parse identical downloaded HTML; hosted Jina fetches independently. One run per page; counts do not establish semantic accuracy or a general win rate.",
+  "pages": [
+    {
+      "page": "python_zh",
+      "url": "https://docs.python.org/zh-cn/3/tutorial/controlflow.html",
+      "same_html": {
+        "direct": {
+          "seconds": 0.094,
+          "chars": 18101,
+          "headings": 4,
+          "fenced_code_blocks": 0,
+          "table_rows": 0,
+          "markdown_links": 0,
+          "quality": {
+            "label": "clean",
+            "score": 100,
+            "usable": true,
+            "blocked_markers": []
+          }
+        },
+        "defuddle": {
+          "seconds": 0.417,
+          "chars": 24235,
+          "headings": 27,
+          "fenced_code_blocks": 57,
+          "table_rows": 2,
+          "markdown_links": 57,
+          "quality": {
+            "label": "clean",
+            "score": 100,
+            "usable": true,
+            "blocked_markers": []
+          }
+        }
+      },
+      "hosted_jina": {
+        "error": "URLError: <urlopen error timed out>"
+      },
+      "input": {
+        "bytes": 140042,
+        "sha256": "267eb3c35732dc9f3a8d1d9967f43654b5155859816f0ebf5c232dce3c7ea557",
+        "final_url": "https://docs.python.org/zh-cn/3/tutorial/controlflow.html"
+      },
+      "hosted_jina_retry": {
+        "error": "URLError: <urlopen error timed out>"
+      }
+    },
+    {
+      "page": "mdn_zh",
+      "url": "https://developer.mozilla.org/zh-CN/docs/Web/HTML/Reference/Elements/table",
+      "same_html": {
+        "direct": {
+          "seconds": 0.068,
+          "chars": 1162,
+          "headings": 0,
+          "fenced_code_blocks": 0,
+          "table_rows": 0,
+          "markdown_links": 0,
+          "quality": {
+            "label": "clean",
+            "score": 100,
+            "usable": true,
+            "blocked_markers": []
+          }
+        },
+        "defuddle": {
+          "seconds": 0.286,
+          "chars": 17141,
+          "headings": 26,
+          "fenced_code_blocks": 10,
+          "table_rows": 11,
+          "markdown_links": 81,
+          "quality": {
+            "label": "clean",
+            "score": 100,
+            "usable": true,
+            "blocked_markers": []
+          }
+        }
+      },
+      "hosted_jina": {
+        "error": "URLError: <urlopen error timed out>"
+      },
+      "input": {
+        "bytes": 235424,
+        "sha256": "09e68e527abb281f2adfd4ab757ccaa8e02fbbbd4e7e9604d7375cc99115f4e2",
+        "final_url": "https://developer.mozilla.org/zh-CN/docs/Web/HTML/Reference/Elements/table"
+      },
+      "hosted_jina_retry": {
+        "error": "URLError: <urlopen error timed out>"
+      }
+    },
+    {
+      "page": "go_tutorial",
+      "url": "https://go.dev/doc/tutorial/getting-started",
+      "same_html": {
+        "direct": {
+          "seconds": 0.021,
+          "chars": 5443,
+          "headings": 0,
+          "fenced_code_blocks": 0,
+          "table_rows": 0,
+          "markdown_links": 0,
+          "quality": {
+            "label": "clean",
+            "score": 100,
+            "usable": true,
+            "blocked_markers": []
+          }
+        },
+        "defuddle": {
+          "seconds": 0.194,
+          "chars": 5923,
+          "headings": 6,
+          "fenced_code_blocks": 10,
+          "table_rows": 0,
+          "markdown_links": 9,
+          "quality": {
+            "label": "clean",
+            "score": 100,
+            "usable": true,
+            "blocked_markers": []
+          }
+        }
+      },
+      "hosted_jina": {
+        "error": "URLError: <urlopen error timed out>"
+      },
+      "input": {
+        "bytes": 36545,
+        "sha256": "a828f2239cf5b2e4a22acbb1e8241ecb5d2eb52a2980c86767310d2bb7f23747",
+        "final_url": "https://go.dev/doc/tutorial/getting-started"
+      },
+      "hosted_jina_retry": {
+        "error": "URLError: <urlopen error timed out>"
+      }
+    },
+    {
+      "page": "cloudflare_article",
+      "url": "https://blog.cloudflare.com/introducing-cloudflare-workers/",
+      "same_html": {
+        "direct": {
+          "seconds": 0.105,
+          "chars": 17110,
+          "headings": 0,
+          "fenced_code_blocks": 0,
+          "table_rows": 0,
+          "markdown_links": 0,
+          "quality": {
+            "label": "clean",
+            "score": 100,
+            "usable": true,
+            "blocked_markers": []
+          }
+        },
+        "defuddle": {
+          "seconds": 0.35,
+          "chars": 18228,
+          "headings": 11,
+          "fenced_code_blocks": 3,
+          "table_rows": 0,
+          "markdown_links": 16,
+          "quality": {
+            "label": "clean",
+            "score": 100,
+            "usable": true,
+            "blocked_markers": []
+          }
+        }
+      },
+      "hosted_jina": {
+        "error": "URLError: <urlopen error timed out>"
+      },
+      "input": {
+        "bytes": 314040,
+        "sha256": "a5c6b45394cf384571b861dd6a3309469a087b6cce9a5dd3a6e689382c00d37b",
+        "final_url": "https://blog.cloudflare.com/introducing-cloudflare-workers/"
+      },
+      "hosted_jina_retry": {
+        "error": "URLError: <urlopen error timed out>"
+      }
+    },
+    {
+      "page": "china_policy",
+      "url": "https://www.gov.cn/zhengce/content/2017-07/20/content_5211996.htm",
+      "same_html": {
+        "direct": {
+          "seconds": 0.145,
+          "chars": 6696,
+          "headings": 0,
+          "fenced_code_blocks": 0,
+          "table_rows": 0,
+          "markdown_links": 0,
+          "quality": {
+            "label": "clean",
+            "score": 100,
+            "usable": true,
+            "blocked_markers": []
+          }
+        },
+        "defuddle": {
+          "seconds": 0.203,
+          "chars": 20454,
+          "headings": 0,
+          "fenced_code_blocks": 0,
+          "table_rows": 0,
+          "markdown_links": 0,
+          "quality": {
+            "label": "clean",
+            "score": 100,
+            "usable": true,
+            "blocked_markers": []
+          }
+        }
+      },
+      "hosted_jina": {
+        "error": "URLError: <urlopen error timed out>"
+      },
+      "input": {
+        "bytes": 115463,
+        "sha256": "562b0de202ab0be7a944cc8ac97fd3bea84836caf3dda982acc1db5b9b1b97c0",
+        "final_url": "https://www.gov.cn/zhengce/content/2017-07/20/content_5211996.htm"
+      },
+      "hosted_jina_retry": {
+        "error": "URLError: <urlopen error timed out>"
+      }
+    },
+    {
+      "page": "github_project",
+      "url": "https://github.com/kepano/defuddle",
+      "same_html": {
+        "direct": {
+          "seconds": 0.043,
+          "chars": 12542,
+          "headings": 12,
+          "fenced_code_blocks": 0,
+          "table_rows": 0,
+          "markdown_links": 0,
+          "quality": {
+            "label": "weak",
+            "score": 55,
+            "usable": false,
+            "blocked_markers": [
+              "forbidden"
+            ]
+          }
+        },
+        "defuddle": {
+          "seconds": 0.368,
+          "chars": 13364,
+          "headings": 36,
+          "fenced_code_blocks": 18,
+          "table_rows": 56,
+          "markdown_links": 6,
+          "quality": {
+            "label": "weak",
+            "score": 55,
+            "usable": false,
+            "blocked_markers": [
+              "forbidden"
+            ]
+          }
+        }
+      },
+      "hosted_jina": {
+        "error": "URLError: <urlopen error timed out>"
+      },
+      "input": {
+        "bytes": 388449,
+        "sha256": "b25899a78c0e3dc348b22694de6980c4cfdeb95b2af75be435fc58cbf1a5887b",
+        "final_url": "https://github.com/kepano/defuddle"
+      },
+      "hosted_jina_retry": {
+        "error": "URLError: <urlopen error timed out>"
+      }
+    }
+  ],
+  "candidate_release": "0.10.13",
+  "version_boundary": "Measured on the 0.10.12 baseline plus the candidate Defuddle implementation, before the final patch version bump; not a post-release measurement."
+}

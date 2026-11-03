@@ -6,6 +6,20 @@
 
 ## Unreleased
 
+## v0.10.13 - 2026-11-03
+
+### Added
+
+- 为 `guanlan read` / MCP `guanlan_read` / HTTP 正文读取新增显式可选的 `defuddle` 后端，保留公开 HTML 中的代码块、表格、列表、链接和文章元数据。
+- 研究命令及 `map` 的代表页读取支持 `read_backend=defuddle`，沿用原有正文质量、可引用性和截断契约。
+- 新增可复跑的单页读取后端对照脚本、真实解析器样本测试与外部项目调研记录。
+
+### Changed
+
+- Defuddle 依赖独立安装 Node.js 与 `defuddle>=0.19.6,<0.20`；仅支持 article 提取，默认 auto 仍使用 Jina/direct。
+- 公开页面由观澜下载并逐跳检查重定向，HTML 限制 2 MiB；本地解析禁用补充 fetch，限制时间、内存与输出大小，出错时回收子进程。
+- 同步来源说明、Agent 操作指南、工具枚举、安装文档与官网能力说明。
+
 ## v0.10.12 - 2026-08-30
 
 ### Added

@@ -42,7 +42,7 @@ def build_backend_capability(packet: dict[str, Any]) -> dict[str, Any]:
         trust_model = "cached_public_page_extraction"
         can_extract_page_body = True
         boundary = "该结果来自本地缓存的公开正文读取，仍以 quality_report.usable 为引用边界。"
-    elif selected in {"jina", "direct", "wechat_article", "watch"}:
+    elif selected in {"jina", "direct", "defuddle", "wechat_article", "watch"}:
         provider_class = "reader"
         trust_model = "public_page_extraction"
         can_extract_page_body = True
@@ -61,7 +61,7 @@ def build_backend_capability(packet: dict[str, Any]) -> dict[str, Any]:
         "trust_model": trust_model,
         "can_search": fallback,
         "can_extract_page_body": can_extract_page_body,
-        "can_extract_metadata": selected in {"direct", "wechat_article", "cache", "jina"},
+        "can_extract_metadata": selected in {"direct", "defuddle", "wechat_article", "cache", "jina"},
         "can_cite_as_page_body": bool(quality_report.get("usable")) and can_extract_page_body and not fallback,
         "result_boundary": boundary,
         "quiet_user_facing": True,

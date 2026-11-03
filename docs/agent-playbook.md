@@ -294,6 +294,8 @@ watchlist 支持 JSON、JSONL 或每行一个 feed URL。`watchlist_update_signa
 
 Jina 默认保持兼容模式：仍使用 `text/plain`、上游默认 engine 和默认 content 输出，不默认打开 `agent preset`、frontmatter 或 chunking。只有 Jina 与 direct 都快速返回明确动态页壳时，观澜才在搜索兜底前暗中追加一次有界 browser 修复；登录墙、验证码/WAF、网络错误和动态财经页不会触发该重试。`--no-cache` 是显式强刷新，会同时绕过观澜本地缓存和 Jina 上游缓存。JSON/trace 中的 `jina_read_contract_v1` 只用于复现请求边界，不应机械外显给普通用户。
 
+公开 HTML 需要保留代码、表格、列表和链接时，可以显式使用 `guanlan read "URL" --backend defuddle --format json`，或研究命令的 `--read-backend defuddle`。这是可选的本地解析器：需要同一 PATH 中的 Node.js 和 Defuddle `>=0.19.6,<0.20`（`npm install -g defuddle@0.19.6`），仅支持 article。观澜先按公开 URL 策略取 HTML，解析器关闭异步补抓；`auto` 不启用它。它不提供动态页渲染或字幕获取，仍用 `extract_contract.can_cite_as_page_body` 判断正文证据。
+
 ### Timeout 单位契约
 
 Guanlan 输出给 Agent 的外层预算默认是秒：`status`、`doctor`、`search`、单 URL `read` 用 60-90 秒；`hotnews`、`feeds`、`pulse`、批量读取和默认 `archive ingest-research` 用 120 秒；`research`、`compare`、`timeline`、`dossier` 和带 `--read-top` 的入库用 180-300 秒；安装、升级、发布 smoke 用 300-600 秒。

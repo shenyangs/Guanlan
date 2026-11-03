@@ -127,6 +127,13 @@ no loopback/private/link-local/metadata targets, all DNS answers must be public,
 target is revalidated before its body is used. Explicitly configured local/self-hosted service endpoints
 use a separate exact-host `configured_endpoint` policy and must not be fed arbitrary user URLs.
 
+The read backend enum also accepts explicit `defuddle` (and representative-read `read_backend=defuddle`).
+This optional Node.js parser requires Defuddle `>=0.19.6,<0.20` on the host PATH and supports only
+`extract=article`. Guanlan fetches public HTML under the same URL/redirect policy; the parser runs
+locally with supplementary fetching disabled, bounded input/output, deadline and cancellation.
+`auto` does not invoke it. Missing dependencies or an incompatible extract mode produce an explicit
+error. The selected backend is `defuddle`; quality, truncation, and citation contracts remain unchanged.
+
 The local HTTP service exposes `GET /tools` as a read-only registry view so agents can verify the supported tool surface before calling `/search`, `/research`, `/hotnews`, `/feeds`, or `/archive/search`.
 
 The complete stable and guarded MCP set is frozen in [Guanlan 1.0 Agent 工具稳定面](1.0-tool-surface.md). The older summary below is retained only as a capability-oriented quick index; maturity and compatibility decisions must use the frozen table, not this abbreviated list.
