@@ -124,6 +124,12 @@ guanlan recipe run trajectory-map "Cursor 发展历程 竞品格局"
 
 更多命令见 [完整使用手册](docs/full-guide.md) 和 [Agent 使用指南](docs/agent-usage.md)。
 
+## 核对原文、变化和名单
+
+`guanlan read URL --question "Pro 年付价格" --format json` 会在 `question_evidence` 中列出匹配的原文行、网址和表头。用 `guanlan watch fire ID --fact-url URL --record-seen` 建立价格、日期或版本基线，之后去掉 `--record-seen` 即可查看与基线的差异。
+
+核查目录时，可运行 `guanlan map URL --include '/dept/*' --check 声学 --expected-count 12 --read-top 2 --format json`。将示例中的 12 换成从官方目录核实的成员总数。总数未知时省略该选项，报告将保留开放范围。
+
 ## 安装
 
 推荐任选一种方式。安装或升级后，先确认版本和路径，避免 Agent 调到旧版。
@@ -157,7 +163,7 @@ guanlan read "https://example.com/" --backend direct --no-fallback-search --form
 guanlan status
 ```
 
-看到 `观澜 / Guanlan v0.10.13`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.10.14`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
 
 ## 给 Agent 复制的安装指令
 

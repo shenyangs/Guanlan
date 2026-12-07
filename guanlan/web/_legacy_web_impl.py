@@ -4870,6 +4870,7 @@ def build_research_packet(
         cache_ttl=max(cache_ttl, 0),
         fallback_search=True,
         source="research",
+        query=query,
         max_read_top=5,
     )
     readings = list(read_pack.get("readings") or [])
@@ -4934,8 +4935,15 @@ def build_research_packet(
             else []
         ),
     }
-    packet["evidence_audit"] = build_evidence_audit(packet)
     packet["claim_ledger"] = build_claim_ledger(packet)
+    packet["evidence_audit"] = build_evidence_audit(packet)
+    if re.search(r"完整名单|所有.{0,8}(院系|企业|学校|成员)|全部.{0,8}(院系|企业|学校|成员)|穷举|exhaustive list", query, re.I):
+        packet["list_coverage"] = {
+            "scope": "open", "expected_count": None, "complete": False,
+            "discovered_urls": len({row["url"] for row in packet["results"] if row.get("url")}),
+            "next_step": "找到官方目录后，用 map --check 逐项核查并记录声明总数。",
+        }
+        packet["guidance"].append("公开搜索样本的总数未知，完整名单仍需取得官方目录并逐项核查。")
     if advisor:
         packet["advisor"] = build_advisor_view(packet, style=advisor_style)
     return packet
@@ -5993,7 +6001,11 @@ def build_evidence_audit(packet: dict[str, Any]) -> dict[str, Any]:
     query = str(packet.get("query", "")).strip()
     observations = _evidence_observations(packet)
     version_conflicts = _audit_version_conflicts(observations)
-    claim_differences = _audit_claim_differences(observations)
+    ledger = packet.get("claim_ledger") or build_claim_ledger(packet)
+    claim_differences = [
+        {**group, "sources": [{**source, "title": source.get("source_title")} for source in group["sources"]]}
+        for group in ledger["conflict_sets"]
+    ]
     timeline = _audit_timeline(observations)
     warnings: list[str] = []
     if version_conflicts:
@@ -6256,46 +6268,6 @@ def _normalize_claim_value(category: str, value: str) -> str:
             day = parts[2].zfill(2) if len(parts) >= 3 and parts[2].isdigit() else ""
             return "-".join(part for part in (year, month, day) if part)
     return normalized
-
-
-def _audit_claim_differences(observations: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    by_category: dict[str, dict[str, list[dict[str, Any]]]] = {}
-    for obs in observations:
-        for claim in obs.get("claims", []):
-            category = str(claim.get("category") or "")
-            value = str(claim.get("value") or "")
-            if not category or not value:
-                continue
-            by_category.setdefault(category, {}).setdefault(value, []).append(obs)
-    differences: list[dict[str, Any]] = []
-    for category, values in by_category.items():
-        if len(values) < 2:
-            continue
-        selected_values = dict(list(values.items())[:8])
-        source_urls = {str(obs.get("url") or "") for obs_list in values.values() for obs in obs_list}
-        if len(source_urls) < 2:
-            continue
-        sources: list[dict[str, str]] = []
-        for value, obs_list in selected_values.items():
-            for obs in obs_list[:2]:
-                sources.append(
-                    {
-                        "value": value,
-                        "title": str(obs.get("title") or ""),
-                        "url": str(obs.get("url") or ""),
-                        "date": str(obs.get("date") or ""),
-                        "source_type": str(obs.get("source_type") or "通用网页"),
-                    }
-                )
-        differences.append(
-            {
-                "category": category,
-                "values": sorted(selected_values.keys(), key=str.lower),
-                "sources": sources,
-                "severity": "needs_review",
-            }
-        )
-    return differences
 
 
 def _audit_timeline(observations: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -8633,6 +8605,9 @@ def _score_result_parts(
             parts["recency_boost"] += 0.15
     if _looks_like_ad(item):
         parts["ad_penalty"] = -0.8
+    from guanlan.grounded_search import lexical_fit
+
+    parts["lexical_coverage"] = lexical_fit(query, item.title, item.snippet, item.url)
     total = sum(parts.values())
     parts["total"] = round(max(total, 0.1), 3)
     return {key: round(value, 3) for key, value in parts.items()}
@@ -9745,6 +9720,21 @@ def _extract_article_text(raw: str) -> str:
     )
     body = _drop_noise_blocks(body)
     body = _prefer_main_content(body)
+    from guanlan.fact_evidence import markdown_table
+
+    tables = []
+    marker_prefix = "GUANLAN_TABLE_"
+    if "<table" in body.lower():
+        marker_prefix += hashlib.sha256(body.encode("utf-8", "surrogatepass")).hexdigest()[:16] + "_"
+
+    def keep_table(match):
+        rendered = markdown_table(match.group(), lambda cell: _collapse_ws(_strip_tags(cell)))
+        if not rendered:
+            return match.group()
+        tables.append(rendered)
+        return f"\n{marker_prefix}{len(tables) - 1}\n"
+
+    body = re.sub(r"<table\b[^>]*>.*?</table\s*>", keep_table, body, flags=re.S | re.I)
     body = re.sub(r"</?(?:p|div|section|article|main|h[1-6]|li|blockquote|tr|br)[^>]*>", "\n", body, flags=re.I)
     text = html.unescape(re.sub(r"<[^>]+>", " ", body or ""))
     raw_lines = [line.strip(" \t\r\n-•·|") for line in text.splitlines()]
@@ -9752,6 +9742,10 @@ def _extract_article_text(raw: str) -> str:
     seen: set[str] = set()
     for line in raw_lines:
         line = _collapse_ws(line)
+        marker = re.fullmatch(marker_prefix + r"(\d+)", line)
+        if marker and int(marker[1]) < len(tables):
+            lines.append(tables[int(marker[1])])
+            continue
         if _is_noise_content_line(line):
             continue
         key = line.lower()
@@ -9762,6 +9756,8 @@ def _extract_article_text(raw: str) -> str:
     if not lines:
         return _extract_density_text(raw) or _strip_tags(raw)
     text = "\n\n".join(lines)
+    if tables:
+        return text
     density_text = _extract_density_text(raw)
     if density_text and _text_body_score(density_text) > _text_body_score(text) * 1.15:
         return density_text

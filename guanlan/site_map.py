@@ -145,6 +145,7 @@ def build_site_map(
         read_backend=read_backend_value,
         max_read_chars=max_read_chars_value,
         source="site_map",
+        query=query,
         max_read_top=MAX_READ_TOP,
     )
     readings = list(read_pack.get("readings") or [])

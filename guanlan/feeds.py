@@ -17,6 +17,7 @@ from typing import Any
 from xml.etree import ElementTree
 
 from guanlan import __version__
+from guanlan.grounded_search import arxiv_query, coverage, terms
 from guanlan.limits import DEFAULT_FEEDS_LIMIT
 from guanlan.network_execution import diagnose_network_error, read_url_bytes
 from guanlan.source_registry import get_source_metadata
@@ -829,7 +830,7 @@ def _first_xml_link(node: ElementTree.Element) -> str:
 def fetch_arxiv(
     query: str,
     limit: int = DEFAULT_FEEDS_LIMIT,
-    sort_by: str = "submittedDate",
+    sort_by: str = "relevance",
     sort_order: str = "descending",
 ) -> list[dict[str, Any]]:
     """Fetch arXiv public API results as academic feed items."""
@@ -844,7 +845,7 @@ def fetch_arxiv(
                 error="arXiv 查询需要通过 --keyword 提供关键词。",
             )
         ]
-    search_query = clean_query if ":" in clean_query else f"all:{clean_query}"
+    search_query = arxiv_query(clean_query)
     params = {
         "search_query": search_query,
         "start": "0",
@@ -853,7 +854,7 @@ def fetch_arxiv(
         "sortOrder": sort_order,
     }
     url = ARXIV_API_URL + "?" + urllib.parse.urlencode(params)
-    cache_key = _feed_cache_key("arxiv", {"query": clean_query, "sort_by": sort_by, "sort_order": sort_order})
+    cache_key = _feed_cache_key("arxiv", {"query": search_query, "sort_by": sort_by, "sort_order": sort_order, "limit": limit, "schema": 2})
     try:
         raw = _read_bytes(url)
         root = ElementTree.fromstring(raw)
@@ -890,6 +891,14 @@ def fetch_arxiv(
                 feed_status={"status": "fresh", "source_id": "arxiv", "stale": False, "error": ""},
             )
             items.append(item.to_dict())
+        if sort_by == "relevance" and search_query != clean_query:
+            tokens = terms(clean_query)
+            for item in items:
+                item["query_fit"] = round(coverage(tokens, item["title"]) + coverage(tokens, item["summary"]), 3)
+            items = [item for item in items if not tokens or item["query_fit"] > 0]
+            items.sort(key=lambda item: -item["query_fit"])
+            for rank, item in enumerate(items, 1):
+                item["rank"] = rank
         items = _annotate_feed_status(items, "fresh", source_id="arxiv")
         _feed_cache_set("arxiv", cache_key, {"items": items, "url": url, "source_id": "arxiv"})
         return items[: max(limit, 1)]

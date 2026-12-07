@@ -444,6 +444,10 @@ def main():
     # ── site map ──
     p_map = sub.add_parser("map", help="Discover public URLs inside a known site for follow-up reads")
     p_map.add_argument("url", nargs="?", default="", help="Site URL or domain, e.g. example.com/docs")
+    p_map.add_argument("--check", default="", help="逐项核对目录成员页面中的原文关键词；与 --include 配合")
+    p_map.add_argument("--expected-count", type=int, help="从指定官方目录核实的成员总数")
+    p_map.add_argument("--previous-report", help="合并相同目录和筛选条件的上一批核查 JSON")
+    p_map.add_argument("--offset", type=int, default=0, help="从第几个成员开始检查（从 0 计）")
     p_map.add_argument("--query", default="", help="Filter discovered URLs by title/path text")
     p_map.add_argument("--limit", type=int, default=DEFAULT_SEARCH_LIMIT,
                        help="Maximum number of discovered URLs to return")
@@ -839,6 +843,7 @@ def main():
     p_watch_fire.add_argument("--search-limit", type=int, default=0, help="Search candidate count; defaults to --limit")
     p_watch_fire.add_argument("--feed-limit", type=int, default=0, help="Feed candidate count; defaults to --limit")
     p_watch_fire.add_argument("--backend", default="auto", help="Search backend")
+    p_watch_fire.add_argument("--fact-url", action="append", help="复读指定公开页面，对照上次记录的价格、日期和版本；可重复")
     p_watch_fire.add_argument("--record-seen", action="store_true", help="Write match_seen-style local dedupe state")
     p_watch_fire.add_argument("--cache-ttl", type=int, default=0, help="Reuse identical search cache for this many seconds")
     p_watch_fire.add_argument("--format", choices=["markdown", "json"], default="markdown", help="Output format")
@@ -858,7 +863,7 @@ def main():
     p_read.add_argument("--format", choices=["markdown", "json", "context", "prompt"], default="markdown",
                         help="Output format for batch reads")
     p_read.add_argument("--question", default="",
-                        help="Question to include when using --format prompt")
+                        help="Find matching page-body passages, or include the question with --format prompt")
     p_read.add_argument("--fallback-search", action=argparse.BooleanOptionalAction, default=True,
                         help="When auto reading fails, return public search context instead of hard failing")
     p_read.add_argument("--fallback-limit", type=int, default=DEFAULT_READ_FALLBACK_LIMIT,

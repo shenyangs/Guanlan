@@ -231,7 +231,7 @@ guanlan version
 guanlan doctor
 ```
 
-看到 `观澜 / Guanlan v0.10.13`，并且 `doctor` 通过基础自检，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.10.14`，并且 `doctor` 通过基础自检，就说明基础部署成功。
 
 如果 Homebrew 装出来的版本低于这里标注的版本，通常是 tap 或本地缓存滞后。先运行：
 
@@ -397,6 +397,16 @@ guanlan configure --from-browser chrome
 ```
 
 如果系统弹出钥匙串提示，不建议反射性点击“始终允许”。先用 `guanlan doctor --trace` 看触发路径，再决定是否需要深度认证检查。观澜的默认方向是：少打扰、可解释、可关停。
+
+## 按问题核实原文
+
+`guanlan read URL --backend direct --question "Pro 年付价格" --format json` 的 `question_evidence` 返回相关原句、在本次提取正文中的行号及表头。对比报告的 `grounded_claims` 可用来检查价格属于哪个套餐、日期代表发布还是生效。搜索摘要只用来选代表页。
+
+`guanlan watch fire ID --fact-url URL --record-seen` 记录指定页面，后续用 `guanlan watch fire ID --fact-url URL` 对照基线。每次可重复传入至多八个网址。`changes` 附上新旧值、原句、观察时间和网址。`repost_candidates` 标出本轮标题与事实引文相符的页面，供人工核对。首次观察的字段单独计数。
+
+`guanlan map URL --include '/dept/*' --check 声学 --read-top 2 --format json > group1.json` 核查匹配的成员链接。若已从官方目录核实总数，可在每一轮传入相同的 `--expected-count N`。下一批使用相同的目录与筛选条件，加 `--offset 2 --previous-report group1.json`。正文截断且未命中时标为 `partial_read`。仅当声明分母与目录匹配、全部成员都命中或已完整读取未命中时，`complete` 才为真。完成范围限于该目录及成员页。
+
+从源码目录运行 `uv run python -m scripts.benchmark_grounded_search` 可重放中文问题及其改写，查看每题的参照链接、前五命中和前两篇是否含参照答案。
 
 ## 命令速查
 

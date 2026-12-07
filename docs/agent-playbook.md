@@ -49,6 +49,8 @@ Guanlan 不是“单次泛搜引擎”，而是给 Agent 用的中文互联网�
 
 ## 默认工作流策略
 
+核实单项事实时，用 `read URL --question "问题" --format json` 查看原文行和表头。做目录全量核查时，用 `map URL --include '成员路径' --check 关键词`，仅在已核实分母时传入 `--expected-count`，按 `members` 状态报告缺口。用 `watch fire ID --fact-url URL` 复核价格、日期和版本，只有显式加 `--record-seen` 才会更新比较基线。
+
 不要把 “每次都至少 3 个工具” 写死成硬 KPI。更稳的规则是按场景分档：
 
 ### 自动挡入口

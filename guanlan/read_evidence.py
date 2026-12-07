@@ -9,6 +9,7 @@ import urllib.parse
 from typing import Any
 
 from guanlan.errors import error_diagnostics
+from guanlan.grounded_search import lexical_fit
 
 READ_EVIDENCE_SCHEMA_VERSION = "read_evidence_v1"
 READ_PACK_SCHEMA_VERSION = "representative_read_pack_v1"
@@ -177,6 +178,7 @@ def build_representative_read_pack(
     fallback_search: bool = False,
     source: str = "",
     max_read_top: int = 5,
+    query: str = "",
     include_content: bool = True,
     content_preview_chars: int = DEFAULT_CONTENT_PREVIEW_CHARS,
 ) -> dict[str, Any]:
@@ -184,7 +186,7 @@ def build_representative_read_pack(
 
     requested = _bounded_int(read_top, 0, max_read_top)
     max_chars = _bounded_int(max_read_chars, 1, 50_000)
-    candidates = select_representative_read_candidates(items, requested)
+    candidates = select_representative_read_candidates(items, requested, query=query)
     readings: list[dict[str, Any]] = []
     if requested > 0:
         from guanlan.web.read import read_url_with_trace
@@ -263,6 +265,8 @@ def build_representative_read_pack(
 def select_representative_read_candidates(
     items: list[dict[str, Any]],
     limit: int,
+    *,
+    query: str = "",
 ) -> list[dict[str, Any]]:
     """Select high-quality, domain-diverse candidate pages for representative reads."""
 
@@ -279,6 +283,13 @@ def select_representative_read_candidates(
             continue
         seen_urls.add(url)
         score = _candidate_score(item, order=order)
+        if query:
+            fit = lexical_fit(query, str(item.get("title") or ""), str(item.get("snippet") or ""), url)
+            # An unrelated high-authority host should not consume the representative read budget.
+            if fit > 0:
+                score += 100 + 150 * fit
+            elif fit < 0:
+                score -= 150
         scored.append((score, order, item))
     scored.sort(key=lambda row: (-row[0], row[1], str(row[2].get("url") or "")))
     selected: list[dict[str, Any]] = []

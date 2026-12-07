@@ -3,6 +3,7 @@
 
 import json
 import sys
+from pathlib import Path
 
 from guanlan.commands._feedback import _auto_feedback_for_search
 from guanlan.errors import format_user_error
@@ -162,6 +163,23 @@ def _cmd_map(args):
         print("Error: url is required", file=sys.stderr)
         sys.exit(2)
     try:
+        if getattr(args, "check", ""):
+            from guanlan.directory_coverage import check_directory
+
+            previous = json.loads(Path(args.previous_report).read_text(encoding='utf-8')) if args.previous_report else None
+            packet = check_directory(args.url, args.check, include_patterns=args.include_patterns,
+                                     exclude_patterns=args.exclude_patterns, expected_count=args.expected_count,
+                                     previous=previous, include_subdomains=args.include_subdomains, offset=args.offset, read_top=args.read_top,
+                                     timeout=args.timeout, read_backend=args.read_backend, max_read_chars=args.max_read_chars)
+            if args.json or args.format == "json":
+                print(json.dumps(packet, ensure_ascii=False, indent=2))
+            else:
+                print(f"目录 {packet['directory_url']} · 已发现 {packet['observed_members']} 项 · 声明总数 {args.expected_count or '未知'}")
+                print(f"范围 {packet['scope']} · 核查完成 {packet['complete']} · 各状态计数 {packet['counts']}")
+                for member in packet["members"]:
+                    print(f"- {member['name']} · {member['status']} · {member['url']} {member.get('quote', '')}")
+                print(packet["boundary"])
+            return
         request = normalize_map_request(vars(args))
         url = request.pop("url")
         packet = build_site_map(url, **request)

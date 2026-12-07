@@ -355,7 +355,7 @@ def _cmd_read(args):
             print("Error: URL is required", file=sys.stderr)
             sys.exit(2)
         read_packet = None
-        if args.trace or args.quality_report or args.format == "json":
+        if args.trace or args.question or args.quality_report or args.format == "json":
             request = normalize_read_request({**vars(args), **_read_quality_kwargs(args)}, default_profile=None)
             request["watch"] = bool(args.watch)
             read_packet = read_url_with_trace(**request)
@@ -375,6 +375,15 @@ def _cmd_read(args):
                 **_jina_cli_kwargs(args),
                 **_read_quality_kwargs(args),
             )
+        if args.question and read_packet:
+            from guanlan.grounded_search import passages
+
+            excerpts = passages(read_packet, args.question)
+            read_packet["question_evidence"] = excerpts
+            if args.format in {"context", "markdown"} and excerpts:
+                for excerpt in excerpts:
+                    print(f"> 第 {excerpt['line']} 行 {excerpt['table_header']} {excerpt['quote']}")
+                print()
         if args.format == "json":
             payload = read_packet if read_packet is not None else {"url": args.url, "content": content}
             payload["agent_followup"] = build_agent_followup("guanlan_read", payload)

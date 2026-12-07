@@ -104,7 +104,7 @@
     },
     "warned_case_ids": []
   },
-  "generated_at": "2026-11-03T04:12:43Z",
+  "generated_at": "2026-12-07T16:57:05Z",
   "legacy_inventory": {
     "buckets": {
       "compat": [
@@ -117,7 +117,6 @@
         "_append_quality_salvage_results",
         "_apply_site_hard_filter",
         "_assign_topic_clusters",
-        "_audit_claim_differences",
         "_audit_observation",
         "_audit_version_conflicts",
         "_backend_diagnostic_summary",
@@ -418,8 +417,8 @@
     },
     "file": "guanlan/web/_legacy_web_impl.py",
     "guardrail": "legacy 层只保留兼容承载；新增业务逻辑应落到 split owner 模块。",
-    "loc": 10162,
-    "top_level_functions": 276
+    "loc": 10158,
+    "top_level_functions": 275
   },
   "live_smoke": {
     "boundary": "未发现本地 live-smoke 历史；公开报告不伪造公网实时分数。",
@@ -948,5 +947,5 @@
     "total_cases": 162
   },
   "schema_version": "guanlan_quality_report_v1",
-  "version": "0.10.13"
+  "version": "0.10.14"
 }

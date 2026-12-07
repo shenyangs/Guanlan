@@ -423,6 +423,9 @@ def format_compare_markdown(report: dict[str, Any]) -> str:
     for subject_report in report.get("subject_reports") or []:
         lines.extend(["", f"### {subject_report.get('subject')}"])
         lines.append(f"- 结果数: {subject_report.get('result_count', 0)}")
+        for claim in subject_report.get("grounded_claims", [])[:5]:
+            passage = claim["passage"]
+            lines.append(f"- {claim['value']} · 第 {passage['line']} 行 · {passage['quote']} · {claim['url']}")
         source_mix = subject_report.get("source_mix") or {}
         diversity_guard = subject_report.get("source_diversity_guard") or {}
         if source_mix:
@@ -751,6 +754,7 @@ def _subject_report(subject: str, packet: dict[str, Any], *, select_top: int) ->
         "source_diagnostics": packet.get("source_diagnostics", {}),
         "read_quality_summary": packet.get("read_quality_summary", {}),
         "role_counts": _role_counts(evidence),
+        "grounded_claims": [claim for claim in (packet.get("claim_ledger") or {}).get("claims", []) if claim.get("citable")],
         "source_diversity_guard": _subject_source_diversity_guard(subject, evidence, packet),
         "top_evidence": _compact_evidence(evidence, limit=max(select_top, 1)),
         "packet": packet,

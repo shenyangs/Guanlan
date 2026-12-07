@@ -45,6 +45,8 @@ metadata:
 
 ## Agent 运行规则
 
+核实单项事实时，用 `read URL --question "问题" --format json` 查看原文行和表头。做目录全量核查时，用 `map URL --include '成员路径' --check 关键词`，仅在已核实分母时传入 `--expected-count`，按 `members` 状态报告缺口。用 `watch fire ID --fact-url URL` 复核价格、日期和版本，只有显式加 `--record-seen` 才会更新比较基线。
+
 - 把 `AGENTS.md`、`docs/agent-playbook.md`、`docs/agent-usage.md` 和本文件当作 Guanlan 的长期记忆入口；做新 benchmark、自动化或 MCP 编排前，至少重读前两份。
 - 搜索、研究、热榜、回响和本地知识库检索时，默认使用 80 条候选池；复杂调研可提高到 80-100。
 - 只有用户明确要“少量样本”“快速试一下”“只看前几条”时，才主动降低 limit。

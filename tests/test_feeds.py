@@ -442,7 +442,7 @@ def test_fetch_arxiv_normalizes_public_api_results(monkeypatch, tmp_path):
 
     items = feeds.fetch_feed_source("arxiv", keyword="AI Agent browser assist", limit=3)
 
-    assert "search_query=all%3AAI+Agent+browser+assist" in calls[0]
+    assert "search_query=all%3AAI+AND+all%3AAgent+AND+all%3Abrowser+AND+all%3Aassist" in calls[0]
     assert items[0]["source_id"] == "arxiv"
     assert items[0]["title"] == "LongSeeker: Elastic Context Orchestration"
     assert items[0]["url"] == "https://arxiv.org/abs/2605.05191"

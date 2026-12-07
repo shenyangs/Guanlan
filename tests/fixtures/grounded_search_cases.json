@@ -1,0 +1,117 @@
+{
+  "description": "固定候选池。snippet 为编写的发现摘要，body 为公开页面短摘录。空正文表示只有入口线索。",
+  "documents": [
+    {
+      "id": "dict",
+      "title": "THE WEB Definition & Meaning",
+      "url": "https://www.merriam-webster.com/dictionary/the%20Web",
+      "snippet": "English dictionary entry for the Web.",
+      "body": ""
+    },
+    {
+      "id": "status",
+      "title": "HTTP 响应状态码",
+      "url": "https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Reference/Status",
+      "snippet": "HTTP 协议状态码目录。",
+      "body": ""
+    },
+    {
+      "id": "pyindex",
+      "title": "Python 标准库",
+      "url": "https://docs.python.org/zh-cn/3.11/library/index.html",
+      "snippet": "Python 3.11 文档目录，包含 tomllib。",
+      "body": ""
+    },
+    {
+      "id": "policyindex",
+      "title": "国务院政策文件库",
+      "url": "https://sousuo.www.gov.cn/zcwjk/policyDocumentLibrary",
+      "snippet": "节假日安排通知检索入口。",
+      "body": ""
+    },
+    {
+      "id": "503",
+      "title": "503 Service Unavailable",
+      "url": "https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Reference/Status/503",
+      "snippet": "HTTP 状态码 503，服务器暂时不可用。",
+      "body": "该种响应应该用于临时状况下"
+    },
+    {
+      "id": "429",
+      "title": "429 Too Many Requests",
+      "url": "https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Reference/Status/429",
+      "snippet": "HTTP 429 请求频次限制与重新发送请求的等待时间。",
+      "body": "在响应中，可以提供一个 Retry-After 首部来提示用户需要等待多长时间之后再发送新的请求。"
+    },
+    {
+      "id": "313",
+      "title": "Python Release Python 3.13.0",
+      "url": "https://www.python.org/downloads/release/python-3130/",
+      "snippet": "Python 3.13.0 稳定版本发布日期与下载。",
+      "body": "Release date: Oct. 7, 2024"
+    },
+    {
+      "id": "browse",
+      "title": "BrowseComp: A Simple Yet Challenging Benchmark for Browsing Agents",
+      "url": "https://arxiv.org/abs/2504.12516",
+      "snippet": "BrowseComp 网页搜索智能体评测，问题数量和实验方法。",
+      "body": "BrowseComp comprises 1,266 questions that require persistently navigating the internet in search of hard-to-find, entangled information."
+    },
+    {
+      "id": "toml",
+      "title": "tomllib --- 解析 TOML 文件",
+      "url": "https://docs.python.org/zh-cn/3.14/library/tomllib.html",
+      "snippet": "Python 标准库 tomllib 解析 TOML，模块加入版本和调用方法。",
+      "body": "在 3.11 版本加入."
+    },
+    {
+      "id": "holiday",
+      "title": "国务院办公厅关于2025年部分节假日安排的通知",
+      "url": "https://www.forestry.gov.cn/c/www/szxx/594663.jhtml",
+      "snippet": "国务院办公厅公布 2025 年春节放假调休安排。",
+      "body": "二、春节：1月28日（农历除夕、周二）至2月4日（农历正月初七、周二）放假调休，共8天。"
+    }
+  ],
+  "cases": [
+    {
+      "gold": "429",
+      "answer": "Retry-After",
+      "queries": [
+        "HTTP 429 触发频次限制后，哪个首部告诉我等多久？",
+        "MDN HTTP 429 Too Many Requests 重试等待首部"
+      ]
+    },
+    {
+      "gold": "313",
+      "answer": "Oct. 7, 2024",
+      "queries": [
+        "Python 3.13.0 稳定版哪天发布？",
+        "Python 3.13.0 stable release date"
+      ]
+    },
+    {
+      "gold": "browse",
+      "answer": "1,266",
+      "queries": [
+        "BrowseComp 网页搜索智能体评测收录多少道题？",
+        "BrowseComp browsing agents benchmark questions count"
+      ]
+    },
+    {
+      "gold": "toml",
+      "answer": "3.11",
+      "queries": [
+        "Python 标准库从哪个版本加入 tomllib 来解析 TOML？",
+        "tomllib TOML 加入版本 Python 文档"
+      ]
+    },
+    {
+      "gold": "holiday",
+      "answer": "共8天",
+      "queries": [
+        "2025 年春节放假几天，哪天结束？",
+        "国务院办公厅 2025 年春节放假调休安排"
+      ]
+    }
+  ]
+}

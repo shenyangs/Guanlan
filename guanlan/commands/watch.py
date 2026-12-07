@@ -90,6 +90,24 @@ def _cmd_watch_intents(args):
             else:
                 print(f"已移除 watch intent: `{payload.get('id')}` {payload.get('name')}")
             return
+        if command == "fire" and getattr(args, "fact_url", None):
+            from guanlan.watch import _watch_store_path
+            from guanlan.watch_facts import check_watch_pages
+
+            intent = get_watch_intent(args.identifier, store_path=store_path)
+            report = check_watch_pages(intent, args.fact_url, record=args.record_seen, store_path=_watch_store_path(store_path))
+            if output_format == "json":
+                print(json.dumps(report, ensure_ascii=False, indent=2))
+            else:
+                for page in report["pages"]:
+                    print(f"- {page['url']} · {page['status']} · {page.get('fact_count', 0)} 条可比较事实")
+                for change in report["changes"]:
+                    for side in ("before", "after"):
+                        value = change[side]
+                        print(f"  {value['observed_at']} · {value['quote']} · {value['url']}")
+                for group in report["repost_candidates"]:
+                    print("疑似转载 · " + " ".join(group))
+            return
         if command == "fire":
             payload = fire_watch_intent(
                 args.identifier,

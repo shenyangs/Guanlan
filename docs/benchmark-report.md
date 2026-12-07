@@ -1,7 +1,7 @@
 # Guanlan Public Quality Report / 观澜公开质量报告
 
-- 版本: `v0.10.13`
-- 生成时间: `2026-11-03T04:12:43Z`
+- 版本: `v0.10.14`
+- 生成时间: `2026-12-07T16:57:05Z`
 - 口径: 确定性基准、评测套件、路由回归和质量门禁默认不触网；公网漂移只从 live-smoke 历史读取。
 
 ## 1. Deterministic Benchmark
@@ -75,12 +75,12 @@
 ## 8. Legacy Inventory
 
 - 文件: `guanlan/web/_legacy_web_impl.py`
-- LOC: 10162
-- 顶层函数: 276
+- LOC: 10158
+- 顶层函数: 275
 - 显式兼容入口: _bing_cjk_drift_active, _format_read_watch, _record_bing_cjk_drift, backend_order, build_query_strategy, build_research_packet, detect_search_quality_profile, rank_results, read_batch, read_url, read_url_with_trace, search_quality_summary, search_web
 - 同步函数: `_sync_legacy_overrides`
 - 分桶:
-  - `compat`: 158
+  - `compat`: 157
   - `other`: 11
   - `read`: 17
   - `renderers`: 25
