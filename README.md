@@ -163,7 +163,7 @@ guanlan read "https://example.com/" --backend direct --no-fallback-search --form
 guanlan status
 ```
 
-看到 `观澜 / Guanlan v0.10.14`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.10.15`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
 
 ## 给 Agent 复制的安装指令
 

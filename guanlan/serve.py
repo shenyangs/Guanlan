@@ -45,12 +45,38 @@ def declared_http_tool_routes() -> set[str]:
 
 
 def dispatch_request(method: str, path: str, payload: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
-    """Dispatch a read-only Guanlan HTTP request for tests and the server."""
-    payload = payload or {}
+    """Dispatch a Guanlan HTTP request using registry labels for telemetry."""
     parsed = urlparse(path)
     route = parsed.path.rstrip("/") or "/"
     query_args = {key: values[-1] for key, values in parse_qs(parsed.query).items() if values}
+    command = _http_telemetry_command(method, route)
+    if command is None:
+        return _dispatch_request(method, route, query_args, payload or {})
 
+    from guanlan.telemetry import telemetry_span
+
+    with telemetry_span(command, surface="http") as invocation:
+        response = _dispatch_request(method, route, query_args, payload or {})
+        if invocation is not None and response[0] >= 400:
+            invocation.status = "error"
+        return response
+
+
+def _http_telemetry_command(method: str, route: str) -> str | None:
+    from guanlan.tool_registry import CORE_AGENT_TOOLS
+
+    expected_method = "GET" if route in {"/hotnews", "/feeds"} else "POST"
+    if route == "/health" or method != expected_method:
+        return None
+    for tool in CORE_AGENT_TOOLS:
+        if route in (tool.http_route, *tool.http_aliases):
+            return tool.name
+    return None
+
+
+def _dispatch_request(
+    method: str, route: str, query_args: dict[str, str], payload: dict[str, Any]
+) -> tuple[int, dict[str, Any]]:
     try:
         if method == "GET" and route == "/health":
             from guanlan import __version__
@@ -201,11 +227,13 @@ def dispatch_request(method: str, path: str, payload: dict[str, Any] | None = No
             )
         if method == "POST" and route == "/search":
             from guanlan.agent_planner import build_agent_followup
+            from guanlan.telemetry import record_search_outcome
             from guanlan.web.search import search_web
 
             request = normalize_search_request(payload)
             query = request.pop("query")
             results = search_web(query, **request)
+            record_search_outcome(bool(results))
             diagnostics = getattr(results, "diagnostics", {}) or {}
             return 200, {
                 "results": results,

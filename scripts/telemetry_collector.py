@@ -516,6 +516,7 @@ def init_db():
                 python TEXT NOT NULL,
                 status TEXT NOT NULL,
                 duration_ms INTEGER,
+                has_results INTEGER,
                 remote_addr TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_events_received ON events(received_ms);
@@ -629,6 +630,7 @@ def init_db():
             """
         )
         ensure_column(conn, "events", "agent_id", "TEXT NOT NULL DEFAULT ''")
+        ensure_column(conn, "events", "has_results", "INTEGER")
         ensure_column(conn, "active_invocations", "agent_id", "TEXT NOT NULL DEFAULT ''")
         for column, definition in (
             ("remote_addr", "TEXT NOT NULL DEFAULT ''"),
@@ -876,11 +878,20 @@ def record_event(payload, remote_addr):
         "python": clamp_text(payload.get("python"), 24),
         "status": clamp_text(payload.get("status"), 24),
         "duration_ms": payload.get("duration_ms"),
+        "has_results": None,
         # Invocation lifecycle analytics does not need a network address.
         "remote_addr": "",
     }
     if not row["install_id"] or not row["invocation_id"]:
         return False
+    has_results = payload.get("has_results")
+    if (
+        isinstance(has_results, bool)
+        and event == "invocation_end"
+        and row["status"] == "ok"
+        and row["command"] in {"search", "guanlan_search"}
+    ):
+        row["has_results"] = int(has_results)
     if not row["agent_id"]:
         row["agent_id"] = fallback_agent_id(row["install_id"], row["agent_kind"])
     try:
@@ -903,74 +914,46 @@ def record_event(payload, remote_addr):
             INSERT OR IGNORE INTO events (
                 ts_ms, received_ms, event, install_id, session_id, invocation_id,
                 surface, command, version, agent_kind, agent_id, platform, python, status,
-                duration_ms, remote_addr
+                duration_ms, has_results, remote_addr
             ) VALUES (
                 :ts_ms, :received_ms, :event, :install_id, :session_id,
                 :invocation_id, :surface, :command, :version, :agent_kind,
-                :agent_id, :platform, :python, :status, :duration_ms, :remote_addr
+                :agent_id, :platform, :python, :status, :duration_ms, :has_results, :remote_addr
             )
             """,
             row,
         )
-        if event == "invocation_heartbeat":
-            cursor = conn.execute(
-                "UPDATE active_invocations SET last_seen_ms = ? WHERE invocation_id = ?",
-                (current, row["invocation_id"]),
+        if event == "invocation_end":
+            conn.execute(
+                "DELETE FROM active_invocations WHERE invocation_id = ?",
+                (row["invocation_id"],),
             )
-            if cursor.rowcount == 0:
-                conn.execute(
-                    """
-                    INSERT OR REPLACE INTO active_invocations (
-                        invocation_id, install_id, session_id, surface, command,
-                        version, agent_kind, agent_id, started_ms, last_seen_ms
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        row["invocation_id"],
-                        row["install_id"],
-                        row["session_id"],
-                        row["surface"],
-                        row["command"],
-                        row["version"],
-                        row["agent_kind"],
-                        row["agent_id"],
-                        current,
-                        current,
-                    ),
-                )
-            conn.commit()
-            return True
-        if event == "invocation_start":
+        elif row["ts_ms"] >= current - ACTIVE_TTL_SECONDS * 1000:
+            # A replayed start or late heartbeat must not reopen a finished call.
             conn.execute(
                 """
-                INSERT OR REPLACE INTO active_invocations (
+                INSERT INTO active_invocations (
                     invocation_id, install_id, session_id, surface, command,
                     version, agent_kind, agent_id, started_ms, last_seen_ms
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                )
+                SELECT :invocation_id, :install_id, :session_id, :surface, :command,
+                       :version, :agent_kind, :agent_id, :ts_ms, :ts_ms
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM events
+                    WHERE event = 'invocation_end' AND invocation_id = :invocation_id
+                )
+                ON CONFLICT(invocation_id) DO UPDATE SET
+                    started_ms = MIN(active_invocations.started_ms, excluded.started_ms),
+                    last_seen_ms = MAX(active_invocations.last_seen_ms, excluded.last_seen_ms)
                 """,
-                (
-                    row["invocation_id"],
-                    row["install_id"],
-                    row["session_id"],
-                    row["surface"],
-                    row["command"],
-                    row["version"],
-                    row["agent_kind"],
-                    row["agent_id"],
-                    current,
-                    current,
-                ),
+                row,
             )
+        if event == "invocation_start":
             # Keep the retention view current at write time.  Historical rows
             # are replayed separately in bounded batches, so this tiny update
             # never turns a dashboard read into a raw-log scan.
             update_retention_read_model(
                 conn, row["install_id"], row["agent_id"], row["ts_ms"]
-            )
-        else:
-            conn.execute(
-                "DELETE FROM active_invocations WHERE invocation_id = ?",
-                (row["invocation_id"],),
             )
         conn.commit()
         return True
@@ -1540,6 +1523,7 @@ def health_metrics_placeholder():
         "unique_agents_7d": 0,
         "errors_24h": 0,
         "aborted_24h": 0,
+        "version_activity_7d": [],
         "task_duration_24h": {"avg_ms": 0, "p50_ms": 0, "p95_ms": 0, "p99_ms": 0},
         "session_24h": {"count": 0, "avg_duration_ms": 0, "p95_duration_ms": 0, "avg_calls": 0},
         "orphan_starts_24h": 0,
@@ -1659,6 +1643,7 @@ def query_health_dashboard_metrics(current_ms, day_ms, week_ms, month_ms):
                 "SELECT COUNT(*) FROM events WHERE ts_ms >= ? AND ts_ms < ? AND event = 'invocation_end' AND status = 'aborted'",
                 (day_ms, event_time_upper_bound(current_ms)),
             ),
+            "version_activity_7d": query_version_activity(conn, week_ms, current_ms),
             "task_duration_24h": query_duration_stats(conn, day_ms, current_ms),
             "session_24h": query_session_stats(conn, day_ms, current_ms),
             "orphan_starts_24h": query_orphan_starts(conn, day_ms, current_ms),
@@ -1668,6 +1653,26 @@ def query_health_dashboard_metrics(current_ms, day_ms, week_ms, month_ms):
         }
     finally:
         conn.close()
+
+
+def query_version_activity(conn, since_ms, current_ms):
+    rows = conn.execute(
+        """
+        SELECT version,
+               COUNT(CASE WHEN event = 'invocation_start' THEN 1 END) AS calls,
+               COUNT(DISTINCT CASE WHEN event = 'invocation_start' THEN install_id END) AS installs,
+               MAX(ts_ms) AS last_activity_ms,
+               COUNT(has_results) AS search_samples,
+               COUNT(CASE WHEN has_results = 0 THEN 1 END) AS empty_searches
+        FROM events
+        WHERE event IN ('invocation_start', 'invocation_end') AND ts_ms >= ? AND ts_ms < ?
+        GROUP BY version
+        ORDER BY last_activity_ms DESC, version
+        LIMIT 30
+        """,
+        (since_ms, event_time_upper_bound(current_ms)),
+    )
+    return [dict(row) for row in rows]
 
 
 def query_slow_dashboard_metrics_cached(current_ms, day_ms, week_ms):
@@ -1873,6 +1878,7 @@ def summary():
             "commands": query_groups(conn, "command", week, 12),
             "agents": query_groups(conn, "agent_kind", week),
             "versions": query_groups(conn, "version", week),
+            "version_activity_7d": health_metrics["version_activity_7d"],
             "platforms": query_groups(conn, "platform", week),
             "platform_unique_devices": slow_metrics["platform_unique_devices"],
             "platform_unique_agents": slow_metrics["platform_unique_agents"],
@@ -1952,6 +1958,36 @@ def render_group(title, rows):
     return "<section class='panel data-panel'><h2>{}</h2><table><tbody>{}</tbody></table></section>".format(
         html.escape(title), "\n".join(items)
     )
+
+
+def render_version_activity(rows, pending=False):
+    items = []
+    for row in rows:
+        samples = int(row["search_samples"])
+        empty = int(row["empty_searches"])
+        empty_rate = f"{fmt_rate(empty, samples)} ({empty}/{samples})" if samples else "暂无样本"
+        items.append(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+                html.escape(str(row["version"] or "unknown")),
+                int(row["calls"]),
+                int(row["installs"]),
+                html.escape(format_time(row["last_activity_ms"])),
+                empty_rate,
+            )
+        )
+    if not items:
+        message = "正在生成版本统计" if pending else "近 7 天暂无活动"
+        items.append(f"<tr><td colspan='5'>{message}</td></tr>")
+    return """
+    <section id="version-activity" class="panel recent recent-table">
+      <h2>近 7 天版本活跃 / Version Activity</h2>
+      <p class="panel-note">按客户端事件发生时间统计。空结果率仅使用上报了结果状态的成功搜索。</p>
+      <table>
+        <thead><tr><th>版本</th><th>调用次数</th><th>活跃安装</th><th>最近活动（北京时间）</th><th>搜索空结果率</th></tr></thead>
+        <tbody>{}</tbody>
+      </table>
+    </section>
+    """.format("\n".join(items))
 
 
 def render_key_values(title, rows):
@@ -2121,8 +2157,8 @@ def render_feedback_inbox(rows, latest_received_ms=0, last_received_age_ms=None)
     else:
         freshness = "尚未收到反馈"
     note = (
-        "<p class='panel-note'>{}。反馈只会在用户主动提交，或明确开启自动反馈时发送；"
-        "没有近期记录不等于事件遥测停止。</p>"
+        "<p class='panel-note'>{}。反馈由用户主动提交或开启自动反馈后发送。"
+        "匿名调用和搜索结果状态见<a href='#version-activity'>版本活跃</a>。</p>"
     ).format(html.escape(freshness))
     return "<section id='feedback-inbox' class='panel recent feedback-inbox'><h2>反馈明细面板 / Feedback Inbox <a class='section-link' href='./feedback-archive'>全量归档 / Archive</a></h2>{}{}</section>".format(
         note, "\n".join(items)
@@ -3384,6 +3420,7 @@ def render_dashboard():
         </div>
       </div>
     </section>
+    {version_activity}
     <section class="dashboard-block">
       <div class="block-heading">
         <div>
@@ -3501,6 +3538,7 @@ def render_dashboard():
         quality=quality_panel,
         orphan_sources=orphan_sources_panel,
         retention=retention_panel,
+        version_activity=render_version_activity(data["version_activity_7d"], data["health_metrics_pending"]),
         recent="\n".join(recent_rows),
         feedback_inbox=render_feedback_inbox(
             data["recent_feedback"],

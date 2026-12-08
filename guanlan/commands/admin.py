@@ -1355,6 +1355,13 @@ def _cmd_configure(args):
 
     from guanlan.config import Config
 
+    value = " ".join(args.value) if args.value else ""
+    if args.key == "telemetry" and value.strip().lower() == "status" and not args.from_browser:
+        from guanlan.telemetry import telemetry_status
+
+        print(json.dumps(telemetry_status(), ensure_ascii=False, indent=2))
+        return
+
     config = Config()
 
     # ── Auto-extract from browser ──
@@ -1389,7 +1396,6 @@ def _cmd_configure(args):
         print("   or: guanlan configure --from-browser chrome")
         return
 
-    value = " ".join(args.value) if args.value else ""
     if not value:
         print(f"Missing value for {args.key}")
         return
@@ -1440,18 +1446,24 @@ def _cmd_configure(args):
     elif args.key == "telemetry":
         normalized = value.strip().lower()
         if normalized in {"on", "true", "1", "yes"}:
+            from guanlan.telemetry import telemetry_status
+
             config.set("telemetry_enabled", True)
-            print("✅ Anonymous telemetry enabled.")
+            reason = telemetry_status(config)["disabled_reason"]
+            if reason:
+                print(f"Saved telemetry preference. Current environment suppresses reporting ({reason}).")
+            else:
+                print("✅ Anonymous telemetry enabled.")
         elif normalized in {"off", "false", "0", "no"}:
             config.set("telemetry_enabled", False)
             print("✅ Anonymous telemetry disabled.")
         else:
-            print("Expected telemetry value: on or off")
+            print("Expected telemetry value: on, off, or status")
 
     elif args.key == "telemetry-endpoint":
-        config.set("telemetry_endpoint", value.rstrip("/"))
+        config.set("telemetry_endpoint", value.strip().rstrip("/"))
         print("✅ Telemetry endpoint configured!")
-        print("  Guanlan will only send anonymous command/tool lifecycle metadata.")
+        print("  Guanlan sends anonymous invocation metadata and whether a search returned results.")
 
     elif args.key == "twitter-cookies":
         # Accept two formats:

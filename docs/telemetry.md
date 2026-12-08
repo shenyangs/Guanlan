@@ -1,8 +1,9 @@
 # Guanlan anonymous telemetry
 
-Guanlan sends privacy-preserving command/tool lifecycle events to the default
-Guanlan telemetry collector. This is intended for aggregate usage and
-concurrency metrics.
+Guanlan sends anonymous lifecycle events to the default Guanlan telemetry
+collector for aggregate usage and concurrency metrics. New installs and
+upgrades with no saved telemetry preference default to on. Upgrades preserve
+the saved opt-out, custom endpoint, and anonymous installation identifier.
 
 Telemetry never includes:
 
@@ -16,7 +17,7 @@ Telemetry never includes:
 ## Configure
 
 ```bash
-guanlan status
+guanlan configure telemetry status
 ```
 
 To point Guanlan at a self-hosted collector:
@@ -41,14 +42,18 @@ guanlan configure telemetry off
 export GUANLAN_TELEMETRY=0
 ```
 
-`CI=true` disables telemetry by default unless `GUANLAN_TELEMETRY=1` is set.
+`CI=true` and pytest suppress reporting unless `GUANLAN_TELEMETRY=1` is set.
+A saved `telemetry off` preference or `GUANLAN_TELEMETRY=0` suppresses
+reporting regardless of the endpoint. An empty endpoint override uses the
+next configured endpoint or the official collector.
 
 ## Event shape
 
-Each CLI command or MCP tool call emits a best-effort `invocation_start` and
-`invocation_end` event. Long-running calls also emit `invocation_heartbeat`
-events so the collector can keep current concurrency accurate while the task is
-still running:
+CLI commands, MCP tool calls, and registered task requests to `guanlan serve`
+emit best-effort `invocation_start` and `invocation_end` events. HTTP events
+use the registered tool name. The telemetry settings commands and HTTP service
+metadata endpoints can be inspected without sending an event. Long-running
+calls send `invocation_heartbeat` while the task is still running:
 
 ```json
 {
@@ -59,7 +64,7 @@ still running:
   "invocation_id": "uuid",
   "surface": "cli",
   "command": "search",
-  "version": "0.10.14",
+  "version": "0.10.15",
   "agent_kind": "codex",
   "agent_id": "anonymous-hash",
   "platform": "darwin",
@@ -68,9 +73,11 @@ still running:
 }
 ```
 
-Collector-side concurrency can be calculated from active `invocation_start`
-events minus matching `invocation_end` events, with heartbeat-updated TTLs for
-abandoned invocations.
+A successful top-level search includes a `has_results` boolean on its end event.
+The version activity panel shows recent call counts, distinct installations,
+last activity, and the empty-result rate among searches with that boolean.
+Older events without the field contribute to call counts. The panel displays
+“暂无样本” when no searches supplied the field.
 
 ## Time semantics and delayed delivery
 
@@ -79,10 +86,12 @@ time. Health cards such as 24-hour calls, duration, error rate, and unclosed
 calls use the client event time, so an offline queue replay cannot be presented
 as fresh usage. Receipt time is retained only for delivery-lag diagnostics.
 
-Telemetry is best effort. The client and collector acknowledge but discard
-lifecycle events older than seven days by default; this keeps historical local
-queues from degrading current telemetry or delaying normal Guanlan commands.
-The client limit can be adjusted with `GUANLAN_TELEMETRY_QUEUE_MAX_AGE_SECONDS`.
+Failed lifecycle posts go into a bounded local queue. After a fresh successful
+end event, the client replays a small batch of queued events. The collector
+deduplicates them by event type and invocation ID. Completed invocations stay
+closed when a start or heartbeat arrives late. The client and collector expire
+lifecycle events older than seven days by default. The client limit can be
+adjusted with `GUANLAN_TELEMETRY_QUEUE_MAX_AGE_SECONDS`.
 
 `install_id` is the anonymous device/install identifier. `agent_id` is an
 anonymous stable agent identifier: if `GUANLAN_AGENT_ID` is set, Guanlan hashes
@@ -115,7 +124,5 @@ This pathway is intended for agent-side automation rather than end-user manual
 submission.
 
 Automatic feedback remains opt-in (`GUANLAN_AUTO_FEEDBACK=1` or the matching
-local setting). Therefore an empty or old feedback inbox means no feedback was
-submitted by an opted-in client; it is not by itself evidence that anonymous
-lifecycle telemetry has stopped. The dashboard labels the latest receipt time
-to make that distinction visible.
+local setting). The feedback inbox labels the most recent feedback receipt.
+The version activity panel shows anonymous usage and search outcomes.

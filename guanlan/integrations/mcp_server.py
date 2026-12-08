@@ -1044,6 +1044,7 @@ def _run_tool_inner(name: str, arguments: dict | None = None):
 
     if name == "guanlan_search":
         from guanlan.agent_planner import build_agent_followup, format_agent_followup_context
+        from guanlan.telemetry import record_search_outcome
         from guanlan.web.renderers import (
             format_search_context,
             format_search_markdown,
@@ -1057,6 +1058,7 @@ def _run_tool_inner(name: str, arguments: dict | None = None):
         request = normalize_search_request(args)
         query = request.pop("query")
         results = search_web(query, **request)
+        record_search_outcome(bool(results))
         diagnostics = getattr(results, "diagnostics", {}) or {}
         followup = build_agent_followup(
             "guanlan_search",

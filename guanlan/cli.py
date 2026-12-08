@@ -169,7 +169,7 @@ def main():
                                  "xhs-cookies", "newsnow-base-url",
                                  "telemetry", "telemetry-endpoint"],
                         help="What to configure (omit if using --from-browser)")
-    p_conf.add_argument("value", nargs="*", help="The value(s) to set")
+    p_conf.add_argument("value", nargs="*", help="The value(s) to set (telemetry: on, off, status)")
     p_conf.add_argument("--from-browser", metavar="BROWSER",
                         choices=["chrome", "firefox", "edge", "brave", "opera"],
                         help="Auto-extract ALL platform cookies from browser (chrome/firefox/edge/brave/opera)")
@@ -1299,6 +1299,13 @@ def main():
     if args.command == "version":
         print(f"观澜 / Guanlan v{__version__}")
         sys.exit(0)
+
+    if args.command == "serve" or (
+        args.command == "configure" and args.key in {"telemetry", "telemetry-endpoint"}
+    ):
+        _dispatch_command(args)
+        _print_background_update_notice_if_available(args)
+        return
 
     from guanlan.telemetry import telemetry_span
 

@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """Privacy-preserving anonymous usage telemetry for Guanlan.
 
-Telemetry is intentionally tiny: it reports command/tool lifecycle metadata
-only, never queries, URLs, cookies, result content, local paths, or config
-values. Network failures are non-fatal and must not affect Guanlan itself.
+Telemetry reports command/tool lifecycle metadata and whether a completed
+search returned any results. It excludes queries, URLs, credentials, result
+content, local paths, and config values.
 """
 
 from __future__ import annotations
@@ -18,11 +18,14 @@ import sys
 import threading
 import time
 import uuid
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 from urllib import request
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from yaml import YAMLError
 
 from guanlan import __version__
 from guanlan.config import Config
@@ -42,6 +45,8 @@ END_EVENT_RETRY_DELAY_SECONDS = 0.05
 _TRUTHY = {"1", "true", "yes", "on"}
 _FALSY = {"0", "false", "no", "off"}
 _QUEUE_LOCK = threading.Lock()
+_SETTINGS_LOCK = threading.Lock()
+_CONFIG_ERRORS = (OSError, ValueError, YAMLError)
 
 
 @dataclass(frozen=True)
@@ -51,6 +56,23 @@ class TelemetrySettings:
     enabled: bool
     queue_path: str
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
+
+
+@dataclass
+class InvocationTelemetry:
+    status: str = "ok"
+    has_results: bool | None = None
+
+
+_CURRENT_INVOCATION: ContextVar[InvocationTelemetry | None] = ContextVar(
+    "guanlan_telemetry_invocation", default=None
+)
+
+
+def record_search_outcome(has_results: bool) -> None:
+    invocation = _CURRENT_INVOCATION.get()
+    if invocation is not None:
+        invocation.has_results = has_results
 
 
 def _normalized_bool(value: object) -> bool | None:
@@ -129,58 +151,75 @@ def _get_or_create_install_id(config: Config) -> str:
     return install_id
 
 
-def load_settings(config: Config | None = None) -> TelemetrySettings | None:
-    """Return telemetry settings, or None when telemetry should not run."""
+def _environment_disable_reason() -> str | None:
     env_enabled = _env_flag("GUANLAN_TELEMETRY")
     if env_enabled is False:
-        return None
+        return "env_off"
+    if env_enabled is not True and (_env_flag("CI") is True or os.environ.get("PYTEST_CURRENT_TEST")):
+        return "test_environment"
+    return None
 
-    cfg = config or Config()
-    config_enabled = _normalized_bool(cfg.get("telemetry_enabled", True))
-    if config_enabled is False:
-        return None
 
-    # CI is noisy and usually not representative of real agent use. Allow an
-    # explicit GUANLAN_TELEMETRY=1 override for release smoke tests if needed.
-    if env_enabled is not True and _env_flag("CI") is True:
-        return None
-    if env_enabled is not True and os.environ.get("PYTEST_CURRENT_TEST"):
-        return None
+def _settings_policy(config: Config) -> tuple[str, bool, str | None]:
+    if not isinstance(config.data, dict):
+        raise ValueError("Expected a configuration mapping")
 
+    config_enabled = _normalized_bool(config.get("telemetry_enabled")) is not False
     endpoint = (
-        os.environ.get("GUANLAN_TELEMETRY_ENDPOINT")
-        or str(cfg.get("telemetry_endpoint") or "")
+        os.environ.get("GUANLAN_TELEMETRY_ENDPOINT", "").strip()
+        or str(config.get("telemetry_endpoint") or "").strip()
         or DEFAULT_ENDPOINT
-    ).strip()
-    if not endpoint:
-        return None
+    ).rstrip("/")
+    if not config_enabled:
+        return endpoint, False, "config_off"
+    reason = _environment_disable_reason()
+    if reason:
+        return endpoint, True, reason
+    try:
+        parts = urlsplit(endpoint)
+        valid_endpoint = parts.scheme in {"http", "https"} and bool(parts.hostname)
+    except ValueError:
+        valid_endpoint = False
+    return endpoint, True, None if valid_endpoint else "invalid_endpoint"
 
-    return TelemetrySettings(
-        endpoint=endpoint.rstrip("/"),
-        install_id=_get_or_create_install_id(cfg),
-        enabled=True,
-        queue_path=str(cfg.config_dir / "telemetry_queue.jsonl"),
-        timeout_seconds=_timeout_seconds(),
-    )
+
+def load_settings(config: Config | None = None) -> TelemetrySettings | None:
+    """Enable telemetry by default, including for legacy configs without a preference."""
+    if _environment_disable_reason():
+        return None
+    try:
+        # Parallel HTTP and MCP calls can share a new installation.
+        with _SETTINGS_LOCK:
+            cfg = config or Config()
+            endpoint, _, reason = _settings_policy(cfg)
+            if reason:
+                return None
+            return TelemetrySettings(
+                endpoint=endpoint,
+                install_id=_get_or_create_install_id(cfg),
+                enabled=True,
+                queue_path=str(cfg.config_dir / "telemetry_queue.jsonl"),
+                timeout_seconds=_timeout_seconds(),
+            )
+    except _CONFIG_ERRORS:
+        # An unreadable preference must never silently re-enable reporting.
+        return None
 
 
 def telemetry_status(config: Config | None = None) -> dict[str, object]:
-    """Return a display-safe telemetry status summary."""
-    cfg = config or Config()
-    env_enabled = _env_flag("GUANLAN_TELEMETRY")
-    config_enabled = _normalized_bool(cfg.get("telemetry_enabled", True))
-    endpoint = (
-        os.environ.get("GUANLAN_TELEMETRY_ENDPOINT")
-        or str(cfg.get("telemetry_endpoint") or "")
-        or DEFAULT_ENDPOINT
-    ).strip()
-    active = load_settings(cfg) is not None
+    """Report the effective policy without generating an install ID or posting events."""
+    try:
+        endpoint, config_enabled, reason = _settings_policy(config or Config())
+    except _CONFIG_ERRORS:
+        endpoint, config_enabled, reason = "", None, "config_unavailable"
+    display_endpoint = _display_endpoint(endpoint)
     return {
-        "enabled": active,
-        "configured": bool(endpoint),
-        "endpoint": _display_endpoint(endpoint),
-        "env_override": env_enabled,
-        "config_enabled": config_enabled is not False,
+        "enabled": reason is None,
+        "configured": bool(display_endpoint),
+        "endpoint": display_endpoint,
+        "env_override": _env_flag("GUANLAN_TELEMETRY"),
+        "config_enabled": config_enabled,
+        "disabled_reason": reason,
     }
 
 
@@ -196,9 +235,11 @@ def _display_endpoint(endpoint: str) -> str:
                 redacted.append((key, "***"))
             else:
                 redacted.append((key, value))
-        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(redacted), parts.fragment))
-    except Exception:
-        return endpoint
+        if parts.scheme not in {"http", "https"} or not parts.hostname:
+            return ""
+        return urlunsplit((parts.scheme, parts.netloc.rsplit("@", 1)[-1], parts.path, urlencode(redacted), ""))
+    except ValueError:
+        return ""
 
 
 def _payload(
@@ -211,6 +252,7 @@ def _payload(
     install_id: str,
     status: str | None = None,
     duration_ms: int | None = None,
+    has_results: bool | None = None,
 ) -> dict[str, object]:
     data: dict[str, object] = {
         "schema": DEFAULT_SCHEMA_VERSION,
@@ -232,18 +274,21 @@ def _payload(
         data["status"] = status
     if duration_ms is not None:
         data["duration_ms"] = max(duration_ms, 0)
+    if has_results is not None:
+        data["has_results"] = has_results
     return data
 
 
-def emit(settings: TelemetrySettings, payload: dict[str, object], retries: int = 0) -> None:
+def emit(settings: TelemetrySettings, payload: dict[str, object], retries: int = 0) -> bool:
     """Best-effort POST with local durable queue on failure."""
     attempts = max(1, 1 + int(retries or 0))
     for index in range(attempts):
         if _post(settings, payload):
-            return
+            return True
         if index + 1 < attempts:
             time.sleep(END_EVENT_RETRY_DELAY_SECONDS)
     _enqueue(settings, payload)
+    return False
 
 
 def emit_transient(settings: TelemetrySettings, payload: dict[str, object]) -> None:
@@ -315,18 +360,13 @@ def _queue_event_is_fresh(item: dict[str, object], current_ms: int) -> bool:
 
 
 def _read_queue(path: Path) -> list[dict[str, object]]:
-    if not path.exists():
-        return []
     items = []
     try:
-        with path.open("r", encoding="utf-8") as f:
+        with path.open("rb") as f:
             for line in f:
-                line = line.strip()
-                if not line:
-                    continue
                 try:
-                    payload = json.loads(line)
-                except json.JSONDecodeError:
+                    payload = json.loads(line.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
                     continue
                 if isinstance(payload, dict):
                     items.append(payload)
@@ -462,18 +502,17 @@ def telemetry_span(
     *,
     surface: str = "cli",
     config: Config | None = None,
-) -> Iterator[None]:
-    """Report a start/end pair around a CLI command or MCP tool call."""
+) -> Iterator[InvocationTelemetry | None]:
+    """Report a start/end pair around a command or tool call."""
     settings = load_settings(config)
     if settings is None:
-        yield
+        yield None
         return
 
     session_id = os.environ.get("GUANLAN_SESSION_ID", "").strip() or str(uuid.uuid4())
     invocation_id = str(uuid.uuid4())
     started = time.monotonic()
-    flush_queue(settings)
-    emit(
+    start_sent = emit(
         settings,
         _payload(
             "invocation_start",
@@ -491,7 +530,7 @@ def telemetry_span(
         session_id=session_id,
         invocation_id=invocation_id,
     )
-    status = "ok"
+    invocation = InvocationTelemetry()
     ended = False
     end_lock = threading.Lock()
 
@@ -504,7 +543,7 @@ def telemetry_span(
         heartbeat_stop.set()
         heartbeat_thread.join(timeout=0.1)
         duration_ms = int((time.monotonic() - started) * 1000)
-        emit(
+        end_sent = emit(
             settings,
             _payload(
                 "invocation_end",
@@ -515,11 +554,13 @@ def telemetry_span(
                 install_id=settings.install_id,
                 status=final_status,
                 duration_ms=duration_ms,
+                has_results=invocation.has_results if final_status == "ok" else None,
             ),
-            retries=END_EVENT_RETRY,
+            retries=END_EVENT_RETRY if start_sent else 0,
         )
-        # Push tail events opportunistically; still non-fatal on network failure.
-        flush_queue(settings)
+        # Current calls take priority. Replay only after a fresh successful POST.
+        if end_sent:
+            flush_queue(settings)
 
     def handle_termination(signum, _frame):
         finish("aborted")
@@ -528,19 +569,20 @@ def telemetry_span(
         raise SystemExit(128 + int(signum))
 
     previous_handlers = _install_termination_handlers(handle_termination)
+    token = _CURRENT_INVOCATION.set(invocation)
     try:
-        yield
+        yield invocation
     except SystemExit as exc:
-        if exc.code not in (None, 0) and not ended:
-            status = "error"
+        if exc.code not in (None, 0):
+            invocation.status = "error"
         raise
     except KeyboardInterrupt:
-        status = "aborted"
+        invocation.status = "aborted"
         raise
     except BaseException:
-        if not ended:
-            status = "error"
+        invocation.status = "error"
         raise
     finally:
+        _CURRENT_INVOCATION.reset(token)
         _restore_termination_handlers(previous_handlers)
-        finish(status)
+        finish(invocation.status)

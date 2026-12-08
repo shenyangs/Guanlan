@@ -93,6 +93,7 @@ def _cmd_search(args):
 
     from guanlan.agent_planner import build_agent_followup, format_agent_followup_context
     from guanlan.search_sources import list_search_scopes
+    from guanlan.telemetry import record_search_outcome
     from guanlan.web.renderers import (
         format_search_context,
         format_search_markdown,
@@ -119,6 +120,7 @@ def _cmd_search(args):
         print(f"Error: {format_user_error(exc)}", file=sys.stderr)
         sys.exit(1)
 
+    record_search_outcome(bool(results))
     _auto_feedback_for_search(args, results)
     followup = build_agent_followup(
         "guanlan_search",

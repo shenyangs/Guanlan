@@ -252,6 +252,80 @@ def test_heartbeat_is_retained_once_for_orphan_diagnosis(tmp_path, monkeypatch):
     assert active_count == 1
 
 
+def test_replayed_events_do_not_reopen_finished_or_expired_calls(tmp_path, monkeypatch):
+    monkeypatch.setenv("GUANLAN_DB", str(tmp_path / "events.db"))
+    collector = _load_collector(monkeypatch)
+    collector.init_db()
+    current = collector.now_ms()
+    monkeypatch.setattr(collector, "now_ms", lambda: current)
+
+    finished = {"install_id": "install", "invocation_id": "finished"}
+    assert collector.record_event(dict(finished, event="invocation_end", ts=current), "")
+    assert collector.record_event(dict(finished, event="invocation_start", ts=current - 2000), "")
+    assert collector.record_event(dict(finished, event="invocation_heartbeat", ts=current - 1000), "")
+    old_start = {
+        "install_id": "install",
+        "invocation_id": "expired",
+        "event": "invocation_start",
+        "ts": current - (collector.ACTIVE_TTL_SECONDS + 1) * 1000,
+    }
+    assert collector.record_event(old_start, "")
+
+    conn = collector.db_connect()
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 4
+        assert conn.execute("SELECT COUNT(*) FROM active_invocations").fetchone()[0] == 0
+    finally:
+        conn.close()
+
+
+def test_version_activity_counts_only_valid_search_outcomes(tmp_path, monkeypatch):
+    monkeypatch.setenv("GUANLAN_DB", str(tmp_path / "events.db"))
+    collector = _load_collector(monkeypatch)
+    collector.init_db()
+    current = collector.now_ms()
+    monkeypatch.setattr(collector, "now_ms", lambda: current)
+
+    base = {"install_id": "one", "version": "0.10.13", "ts": current, "command": "guanlan_search"}
+    for invocation_id, outcome in (
+        ("empty", {"has_results": False}),
+        ("found", {"has_results": True, "install_id": "two"}),
+        ("wrong-type", {"has_results": "false"}),
+        ("wrong-command", {"has_results": False, "command": "guanlan_read"}),
+        ("failed", {"has_results": False, "status": "error"}),
+    ):
+        start = dict(base, invocation_id=invocation_id, event="invocation_start")
+        start["install_id"] = outcome.get("install_id", base["install_id"])
+        end = {**start, "event": "invocation_end", "status": "ok", **outcome}
+        assert collector.record_event(start, "")
+        assert collector.record_event(end, "")
+        assert collector.record_event(end, "")
+    assert collector.record_event(
+        dict(base, version="0.5.26", ts=current - 50, invocation_id="legacy", event="invocation_start"),
+        "",
+    )
+    assert collector.record_event(
+        dict(base, version="0.5.26", ts=current - 40, invocation_id="legacy", event="invocation_end"),
+        "",
+    )
+
+    metrics = collector.query_health_dashboard_metrics(current, current - 1000, current - 1000, 0)
+    versions = metrics["version_activity_7d"]
+    assert versions == [
+        {
+            "version": "0.10.13", "calls": 5, "installs": 2, "last_activity_ms": current,
+            "search_samples": 2, "empty_searches": 1,
+        },
+        {
+            "version": "0.5.26", "calls": 1, "installs": 1, "last_activity_ms": current - 40,
+            "search_samples": 0, "empty_searches": 0,
+        },
+    ]
+    panel = collector.render_version_activity(versions)
+    assert "50.0%" in panel
+    assert "暂无样本" in panel
+
+
 def test_health_error_rate_excludes_explicitly_aborted_calls(tmp_path, monkeypatch):
     monkeypatch.setenv("GUANLAN_DB", str(tmp_path / "events.db"))
     collector = _load_collector(monkeypatch)
