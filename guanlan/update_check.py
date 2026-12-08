@@ -23,6 +23,7 @@ PYPI_JSON_URL = "https://pypi.org/pypi/guanlan/json"
 PYPI_SIMPLE_URL = "https://pypi.org/simple/guanlan/"
 DEFAULT_TIMEOUT_SECONDS = 1.2
 DEFAULT_CACHE_TTL_SECONDS = 24 * 60 * 60
+UPDATE_CHECK_FAILURE_TTL_SECONDS = 5 * 60
 
 
 @dataclass(frozen=True)
@@ -174,22 +175,24 @@ def cached_update_info(
     if not update_checks_enabled():
         return None
     ttl = _cache_ttl_seconds(ttl_seconds)
-    cached = _load_update_cache()
+    cached = _load_update_cache() or {}
     now = time.time()
-    cached_latest = str((cached or {}).get("latest") or "").strip()
-    cached_source = str((cached or {}).get("source") or "PyPI")
-    checked_at = float((cached or {}).get("checked_at") or 0)
-    if cached and checked_at > 0 and now - checked_at <= ttl:
+    cached_latest = str(cached.get("latest") or "").strip()
+    cached_source = str(cached.get("source") or "PyPI")
+    checked_at = float(cached.get("checked_at") or 0)
+    if not cached_latest or cached.get("check_failed"):
+        ttl = min(ttl, UPDATE_CHECK_FAILURE_TTL_SECONDS)
+    if checked_at > 0 and now - checked_at < ttl:
         if cached_latest and is_newer_version(cached_latest, current):
             return UpdateInfo(current=current, latest=cached_latest, source=cached_source)
         return None
 
     latest = latest_pypi_version(timeout=timeout)
-    _save_update_cache(latest, source="PyPI", checked_at=now)
-    if latest and is_newer_version(latest, current):
-        return UpdateInfo(current=current, latest=latest, source="PyPI")
-    if latest is None and cached_latest and is_newer_version(cached_latest, current):
-        return UpdateInfo(current=current, latest=cached_latest, source=cached_source)
+    known_version = latest or cached_latest
+    source = "PyPI" if latest else cached_source
+    _save_update_cache(known_version, source=source, checked_at=now, check_failed=not latest)
+    if known_version and is_newer_version(known_version, current):
+        return UpdateInfo(current=current, latest=known_version, source=source)
     return None
 
 
@@ -467,14 +470,15 @@ def _load_update_cache() -> dict[str, object] | None:
     return data if isinstance(data, dict) else None
 
 
-def _save_update_cache(latest: str | None, *, source: str, checked_at: float) -> None:
+def _save_update_cache(latest: str, *, source: str, checked_at: float, check_failed: bool) -> None:
     path = _update_cache_path()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "checked_at": checked_at,
-            "latest": latest or "",
+            "latest": latest,
             "source": source,
+            "check_failed": check_failed,
         }
         path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception:

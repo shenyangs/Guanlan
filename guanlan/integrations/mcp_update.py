@@ -19,6 +19,7 @@ from mcp.types import CallToolResult, TextContent
 
 from guanlan import __version__
 from guanlan.update_check import (
+    UPDATE_CHECK_FAILURE_TTL_SECONDS,
     cached_update_info,
     is_newer_version,
     latest_pypi_json_version,
@@ -43,6 +44,8 @@ TOOL = {
 GUIDE = "https://github.com/shenyangs/Guanlan/blob/main/docs/update.md"
 PYPI_INDEX = "https://pypi.org/simple"
 STABLE_VERSION = re.compile(r"\d+\.\d+\.\d+", re.ASCII)
+MCP_UPDATE_CHECK_TIMEOUT_SECONDS = 12.0
+MCP_UPDATE_CACHE_TTL_SECONDS = 60 * 60
 VERIFY_MCP = (
     "from importlib.metadata import version; "
     "from guanlan import __version__; from guanlan.integrations.mcp_server import HAS_MCP; "
@@ -250,7 +253,7 @@ def _response(status: str, message: str, **details) -> CallToolResult:
 async def run_update(context, action: str) -> CallToolResult:
     if not update_checks_enabled():
         return _response("disabled", "版本检查已关闭。可按更新指南手动升级。")
-    latest = await asyncio.to_thread(latest_pypi_json_version, 4.0)
+    latest = await asyncio.to_thread(latest_pypi_json_version, MCP_UPDATE_CHECK_TIMEOUT_SECONDS)
     if not latest or not STABLE_VERSION.fullmatch(latest):
         return _response("unavailable", "暂时无法从 PyPI 核对最新稳定版，请稍后重试。")
     details = {"latest_version": latest}
@@ -300,14 +303,17 @@ class UpdateReminder:
         now = time.monotonic()
         if now < self.next_check or not update_checks_enabled():
             return
-        self.next_check = now + 3600
+        self.next_check = now + UPDATE_CHECK_FAILURE_TTL_SECONDS
         task = asyncio.create_task(self._notify(context.session))
         background_tasks.add(task)
         task.add_done_callback(background_tasks.discard)
 
     async def _notify(self, session) -> None:
         try:
-            info = await asyncio.to_thread(cached_update_info, __version__)
+            info = await asyncio.to_thread(
+                cached_update_info, __version__,
+                timeout=MCP_UPDATE_CHECK_TIMEOUT_SECONDS, ttl_seconds=MCP_UPDATE_CACHE_TTL_SECONDS,
+            )
             if not info or not STABLE_VERSION.fullmatch(info.latest) or self.last_version == info.latest:
                 return
             self.message = f"观澜 MCP 可从 v{__version__} 升至 v{info.latest}。可使用 {TOOL_NAME} 检查或发起确认升级。"

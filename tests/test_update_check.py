@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Tests for Guanlan update notices."""
 
+import json
 from unittest.mock import patch
 
 import guanlan.update_check as update_check
@@ -124,6 +125,29 @@ def test_cached_update_info_reuses_local_cache(tmp_path, monkeypatch):
         cached = update_check.cached_update_info("0.4.3", timeout=0.01, ttl_seconds=3600)
 
     assert cached == UpdateInfo(current="0.4.3", latest="0.4.4")
+
+
+def test_cached_update_info_recovers_after_transient_failure(tmp_path, monkeypatch):
+    cache_path = tmp_path / "update-check.json"
+    now = 10_000
+    monkeypatch.setenv("GUANLAN_UPDATE_CHECK", "1")
+    monkeypatch.setenv("GUANLAN_UPDATE_CHECK_CACHE", str(cache_path))
+    monkeypatch.setattr(update_check.time, "time", lambda: now)
+    cache_path.write_text(json.dumps({"checked_at": now, "latest": ""}), encoding="utf-8")
+    retry_interval = update_check.UPDATE_CHECK_FAILURE_TTL_SECONDS
+    success_ttl = 3600
+
+    with patch("guanlan.update_check.latest_pypi_version", side_effect=["0.10.18", None, "0.10.19"]) as fetch:
+        now += retry_interval
+        assert update_check.cached_update_info("0.10.17", ttl_seconds=success_ttl).latest == "0.10.18"
+        now += success_ttl
+        assert update_check.cached_update_info("0.10.17", ttl_seconds=success_ttl).latest == "0.10.18"
+        now += retry_interval - 1
+        assert update_check.cached_update_info("0.10.17", ttl_seconds=success_ttl).latest == "0.10.18"
+        assert fetch.call_count == 2
+        now += 1
+        assert update_check.cached_update_info("0.10.17", ttl_seconds=success_ttl).latest == "0.10.19"
+        assert fetch.call_count == 3
 
 
 def test_latest_pypi_version_uses_highest_visible_surface(monkeypatch):

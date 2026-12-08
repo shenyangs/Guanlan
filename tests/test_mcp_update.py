@@ -19,7 +19,7 @@ def newer_release(monkeypatch):
     monkeypatch.setenv("GUANLAN_UPDATE_CHECK", "1")
     monkeypatch.setattr(mcp_update, "__version__", "0.10.17")
     monkeypatch.setattr(mcp_update, "latest_pypi_json_version", lambda _timeout: "0.10.18")
-    monkeypatch.setattr(mcp_update, "cached_update_info", lambda current: UpdateInfo(current, "0.10.18"))
+    monkeypatch.setattr(mcp_update, "cached_update_info", lambda current, **kwargs: UpdateInfo(current, "0.10.18"))
     installation = mcp_update.Installation(
         "uv", Path("/tools/uv"), Path("/tools/bin/guanlan-mcp"), Path("/tools/guanlan/bin/python")
     )

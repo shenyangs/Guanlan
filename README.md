@@ -134,7 +134,7 @@ guanlan recipe run trajectory-map "Cursor 发展历程 竞品格局"
 
 推荐任选一种方式。安装或升级后，先确认版本和路径，避免 Agent 调到旧版。
 
-**还在用 0.5.x？** 可直接升级到 v0.10.18，无需逐版安装。使用 MCP 的用户请按 [更新指南](docs/update.md) 保留 MCP 组件，升级后重新连接客户端。
+**还在用 0.5.x？** 可直接升级到 v0.10.19，无需逐版安装。使用 MCP 的用户请按 [更新指南](docs/update.md) 保留 MCP 组件，升级后重新连接客户端。
 
 ### Homebrew
 
@@ -165,7 +165,7 @@ guanlan read "https://example.com/" --backend direct --no-fallback-search --form
 guanlan status
 ```
 
-看到 `观澜 / Guanlan v0.10.18`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.10.19`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
 
 ## 给 Agent 复制的安装指令
 
