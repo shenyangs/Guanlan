@@ -69,6 +69,7 @@ def test_telemetry_is_disabled_under_pytest_unless_explicit(tmp_path, monkeypatc
 def test_telemetry_span_posts_start_and_end_without_sensitive_arguments(tmp_path, monkeypatch):
     monkeypatch.setenv("GUANLAN_TELEMETRY_ENDPOINT", "https://metrics.example/v1/events")
     monkeypatch.setenv("GUANLAN_TELEMETRY", "1")
+    monkeypatch.delenv("GUANLAN_TELEMETRY_TIMEOUT", raising=False)
     config = Config(config_path=tmp_path / "config.yaml")
     calls = []
 
@@ -83,6 +84,8 @@ def test_telemetry_span_posts_start_and_end_without_sensitive_arguments(tmp_path
             return b""
 
     def fake_urlopen(req, timeout=0):
+        if timeout < 1.5:
+            raise TimeoutError("The proxy needs 1.5 seconds")
         calls.append((req, timeout))
         return FakeResponse()
 
@@ -99,6 +102,7 @@ def test_telemetry_span_posts_start_and_end_without_sensitive_arguments(tmp_path
     assert "人工智能" not in "".join(bodies)
     assert "https://example.com" not in "".join(bodies)
     assert config.get("telemetry_install_id")
+    assert not (tmp_path / "telemetry_queue.jsonl").exists()
 
 
 def test_telemetry_queues_failed_events_and_flushes_later(tmp_path, monkeypatch):

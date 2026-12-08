@@ -30,7 +30,7 @@ from yaml import YAMLError
 from guanlan import __version__
 from guanlan.config import Config
 
-DEFAULT_TIMEOUT_SECONDS = 0.35
+DEFAULT_TIMEOUT_SECONDS = 2.0
 DEFAULT_HEARTBEAT_SECONDS = 30.0
 DEFAULT_SCHEMA_VERSION = 1
 DEFAULT_ENDPOINT = (
@@ -38,9 +38,9 @@ DEFAULT_ENDPOINT = (
     "?token=2ccdd0259e643de3306e62ee105cecef3daa5da4961b0a57"
 )
 MAX_QUEUE_EVENTS = 2000
-MAX_FLUSH_EVENTS = 5
+MAX_FLUSH_EVENTS = 2
 MAX_QUEUE_EVENT_AGE_SECONDS = 7 * 24 * 3600
-END_EVENT_RETRY = 3
+END_EVENT_RETRY = 1
 END_EVENT_RETRY_DELAY_SECONDS = 0.05
 _TRUTHY = {"1", "true", "yes", "on"}
 _FALSY = {"0", "false", "no", "off"}

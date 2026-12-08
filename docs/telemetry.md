@@ -64,7 +64,7 @@ calls send `invocation_heartbeat` while the task is still running:
   "invocation_id": "uuid",
   "surface": "cli",
   "command": "search",
-  "version": "0.10.15",
+  "version": "0.10.16",
   "agent_kind": "codex",
   "agent_id": "anonymous-hash",
   "platform": "darwin",
@@ -86,8 +86,10 @@ time. Health cards such as 24-hour calls, duration, error rate, and unclosed
 calls use the client event time, so an offline queue replay cannot be presented
 as fresh usage. Receipt time is retained only for delivery-lag diagnostics.
 
+Lifecycle posts use a two-second socket timeout by default. A failed end event
+gets one immediate retry when its start event was delivered.
 Failed lifecycle posts go into a bounded local queue. After a fresh successful
-end event, the client replays a small batch of queued events. The collector
+end event, the client replays up to two queued events by default. The collector
 deduplicates them by event type and invocation ID. Completed invocations stay
 closed when a start or heartbeat arrives late. The client and collector expire
 lifecycle events older than seven days by default. The client limit can be
