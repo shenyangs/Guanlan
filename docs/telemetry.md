@@ -64,7 +64,7 @@ calls send `invocation_heartbeat` while the task is still running:
   "invocation_id": "uuid",
   "surface": "cli",
   "command": "search",
-  "version": "0.10.16",
+  "version": "0.10.17",
   "agent_kind": "codex",
   "agent_id": "anonymous-hash",
   "platform": "darwin",
@@ -88,6 +88,9 @@ as fresh usage. Receipt time is retained only for delivery-lag diagnostics.
 
 Lifecycle posts use a two-second socket timeout by default. A failed end event
 gets one immediate retry when its start event was delivered.
+HTTPS delivery verifies the collector's certificate and hostname. The client
+adds the packaged CA bundle to Python's default trust store unless
+`SSL_CERT_FILE` or `SSL_CERT_DIR` specifies a custom trust store.
 Failed lifecycle posts go into a bounded local queue. After a fresh successful
 end event, the client replays up to two queued events by default. The collector
 deduplicates them by event type and invocation ID. Completed invocations stay

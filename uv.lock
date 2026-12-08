@@ -455,7 +455,7 @@ wheels = [
 
 [[package]]
 name = "guanlan"
-version = "0.10.16"
+version = "0.10.17"
 source = { editable = "." }
 dependencies = [
     { name = "feedparser" },

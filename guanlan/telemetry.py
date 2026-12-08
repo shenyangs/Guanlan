@@ -14,6 +14,7 @@ import json
 import os
 import platform
 import signal
+import ssl
 import sys
 import threading
 import time
@@ -25,6 +26,7 @@ from typing import Iterator
 from urllib import request
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from requests.certs import where as bundled_ca_path
 from yaml import YAMLError
 
 from guanlan import __version__
@@ -296,6 +298,14 @@ def emit_transient(settings: TelemetrySettings, payload: dict[str, object]) -> N
     _post(settings, payload)
 
 
+def _verified_ssl_context() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    if not (os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR")):
+        # Some Python distributions ship an incomplete default CA store.
+        context.load_verify_locations(cafile=bundled_ca_path())
+    return context
+
+
 def _post(settings: TelemetrySettings, payload: dict[str, object]) -> bool:
     try:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -308,7 +318,8 @@ def _post(settings: TelemetrySettings, payload: dict[str, object]) -> bool:
             },
             method="POST",
         )
-        with request.urlopen(req, timeout=settings.timeout_seconds) as resp:
+        context = _verified_ssl_context() if req.type == "https" else None
+        with request.urlopen(req, timeout=settings.timeout_seconds, context=context) as resp:
             resp.read(1)
         return True
     except Exception:

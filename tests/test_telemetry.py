@@ -3,6 +3,7 @@
 
 import json
 import signal
+import ssl
 import time
 from unittest.mock import patch
 
@@ -11,6 +12,7 @@ import pytest
 from guanlan.config import Config
 from guanlan.telemetry import (
     _display_endpoint,
+    _verified_ssl_context,
     emit,
     flush_queue,
     load_settings,
@@ -70,6 +72,8 @@ def test_telemetry_span_posts_start_and_end_without_sensitive_arguments(tmp_path
     monkeypatch.setenv("GUANLAN_TELEMETRY_ENDPOINT", "https://metrics.example/v1/events")
     monkeypatch.setenv("GUANLAN_TELEMETRY", "1")
     monkeypatch.delenv("GUANLAN_TELEMETRY_TIMEOUT", raising=False)
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.delenv("SSL_CERT_DIR", raising=False)
     config = Config(config_path=tmp_path / "config.yaml")
     calls = []
 
@@ -83,18 +87,28 @@ def test_telemetry_span_posts_start_and_end_without_sensitive_arguments(tmp_path
         def read(self, *_args):
             return b""
 
-    def fake_urlopen(req, timeout=0):
+    def fake_urlopen(req, timeout=0, *, context):
         if timeout < 1.5:
             raise TimeoutError("The proxy needs 1.5 seconds")
-        calls.append((req, timeout))
+        calls.append((req, context))
         return FakeResponse()
 
-    with patch("guanlan.telemetry.request.urlopen", fake_urlopen):
+    with (
+        patch(
+            "guanlan.telemetry.ssl.create_default_context",
+            side_effect=lambda: ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT),
+        ),
+        patch("guanlan.telemetry.request.urlopen", fake_urlopen),
+    ):
         with telemetry_span("search", surface="cli", config=config):
             pass
 
     assert len(calls) == 2
-    bodies = [req.data.decode("utf-8") for req, _timeout in calls]
+    for _, context in calls:
+        assert context.verify_mode == ssl.CERT_REQUIRED
+        assert context.check_hostname
+        assert context.cert_store_stats()["x509_ca"] > 0
+    bodies = [req.data.decode("utf-8") for req, _context in calls]
     assert "invocation_start" in bodies[0]
     assert "invocation_end" in bodies[1]
     assert '"command":"search"' in bodies[0]
@@ -105,6 +119,14 @@ def test_telemetry_span_posts_start_and_end_without_sensitive_arguments(tmp_path
     assert not (tmp_path / "telemetry_queue.jsonl").exists()
 
 
+@pytest.mark.parametrize("variable", ["SSL_CERT_FILE", "SSL_CERT_DIR"])
+def test_telemetry_preserves_explicit_ca_settings(monkeypatch, variable):
+    monkeypatch.setenv(variable, "/custom/trust-store")
+    with patch("guanlan.telemetry.ssl.create_default_context") as create_context:
+        assert _verified_ssl_context() is create_context.return_value
+    create_context.return_value.load_verify_locations.assert_not_called()
+
+
 def test_telemetry_queues_failed_events_and_flushes_later(tmp_path, monkeypatch):
     monkeypatch.setenv("GUANLAN_TELEMETRY_ENDPOINT", "https://metrics.example/v1/events")
     monkeypatch.setenv("GUANLAN_TELEMETRY", "1")
@@ -113,7 +135,7 @@ def test_telemetry_queues_failed_events_and_flushes_later(tmp_path, monkeypatch)
     assert settings is not None
     calls = []
 
-    def fail_urlopen(_req, timeout=0):
+    def fail_urlopen(_req, timeout=0, *, context):
         calls.append(("fail", timeout))
         raise TimeoutError("offline")
 
@@ -137,7 +159,7 @@ def test_telemetry_queues_failed_events_and_flushes_later(tmp_path, monkeypatch)
 
     sent = []
 
-    def ok_urlopen(req, timeout=0):
+    def ok_urlopen(req, timeout=0, *, context):
         sent.append(req.data.decode("utf-8"))
         return FakeResponse()
 
@@ -166,7 +188,7 @@ def test_telemetry_emit_retries_before_queueing(tmp_path, monkeypatch):
         def read(self, *_args):
             return b""
 
-    def flaky_urlopen(_req, timeout=0):
+    def flaky_urlopen(_req, timeout=0, *, context):
         attempts["count"] += 1
         if attempts["count"] == 1:
             raise TimeoutError("first try fails")
@@ -240,7 +262,7 @@ def test_telemetry_span_marks_termination_signal_as_aborted(tmp_path, monkeypatc
         def read(self, *_args):
             return b""
 
-    def fake_urlopen(req, timeout=0):
+    def fake_urlopen(req, timeout=0, *, context):
         calls.append(req.data.decode("utf-8"))
         return FakeResponse()
 
@@ -283,7 +305,7 @@ def test_telemetry_span_marks_keyboard_interrupt_as_aborted(tmp_path, monkeypatc
         def read(self, *_args):
             return b""
 
-    def fake_urlopen(req, timeout=0):
+    def fake_urlopen(req, timeout=0, *, context):
         calls.append(req.data.decode("utf-8"))
         return FakeResponse()
 
