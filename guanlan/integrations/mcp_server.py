@@ -15,6 +15,7 @@ import sys
 import urllib.parse
 from datetime import datetime
 
+from guanlan import __version__
 from guanlan.errors import format_user_error
 from guanlan.limits import (
     DEFAULT_ARCHIVE_SEARCH_LIMIT,
@@ -1592,11 +1593,21 @@ def create_server(profile: str | None = None):
         sys.exit(1)
 
     selected_profile = str(profile or os.getenv("GUANLAN_MCP_PROFILE") or MCP_FULL_PROFILE).strip().lower()
-    definitions = _tool_definitions(selected_profile)
-    server = Server("guanlan")
+    from guanlan.integrations import mcp_update
+
+    definitions = [*_tool_definitions(selected_profile), mcp_update.TOOL]
+    server = Server(
+        "guanlan", version=__version__,
+        instructions="检查观澜版本可调用 guanlan_update。只有用户要求升级时才使用 action=install，由客户端显示确认表单。",
+    )
     background_tasks: set[asyncio.Task] = set()
+    reminder = mcp_update.UpdateReminder()
 
     from mcp.server.lowlevel.helper_types import ReadResourceContents
+
+    @server.set_logging_level()
+    async def set_logging_level(level):
+        reminder.logging_level = level
 
     @server.list_resources()
     async def list_resources():
@@ -1612,11 +1623,15 @@ def create_server(profile: str | None = None):
 
     @server.list_tools()
     async def list_tools():
+        reminder.schedule(server.request_context, background_tasks)
         return [Tool(**_runtime_tool_kwargs(tool)) for tool in definitions]
 
     @server.call_tool()
     async def call_tool(name: str, arguments: dict):
         try:
+            if name == mcp_update.TOOL_NAME:
+                return await mcp_update.run_update(server.request_context, arguments.get("action", "check"))
+            reminder.schedule(server.request_context, background_tasks)
             if name == "guanlan_research_start":
                 from guanlan.research_cases import create_case, run_case
 
@@ -1631,7 +1646,11 @@ def create_server(profile: str | None = None):
                 return CreateTaskResult(task=_mcp_task(case["case_id"]))
             # Keep this alias for local MCP clients that already call it.
             result = _doctor_report() if name == "get_status" else _run_tool(name, arguments)
-            return [TextContent(type="text", text=_as_text(result))]
+            content = [TextContent(type="text", text=_as_text(result))]
+            if (reminder.message and name in {"guanlan_status", "get_status", "guanlan_capabilities"}
+                    and arguments.get("format") != "json"):
+                content.append(TextContent(type="text", text=reminder.message))
+            return content
         except Exception as exc:
             return [TextContent(type="text", text=f"Error: {format_user_error(exc)}")]
 
@@ -1695,7 +1714,7 @@ def cli_main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(prog="guanlan-mcp")
     parser.add_argument("--profile", choices=[MCP_FULL_PROFILE, MCP_COMPACT_PROFILE, MCP_TASKS_PROFILE],
                         default=os.getenv("GUANLAN_MCP_PROFILE") or MCP_FULL_PROFILE,
-                        help="MCP tool surface; full is compatible default, compact has six tools, tasks adds durable Research Cases.")
+                        help="MCP tool surface: full is the default, compact keeps six core tools, tasks supports Research Cases.")
     args = parser.parse_args(argv)
     asyncio.run(main(profile=args.profile))
 

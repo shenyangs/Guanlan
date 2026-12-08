@@ -205,31 +205,27 @@ guanlan skill --install
 
 ## MCP 安装（可选）
 
-优先保证 CLI 可用；只有当用户使用的 Agent、IDE 或平台支持 MCP 时，再配置这一节。观澜提供 `guanlan-mcp` console script。支持 JSON 配置的 MCP 客户端可以使用：
+要在支持 MCP 的 Agent 或 IDE 里使用观澜，先通过 PyPI 持久安装 MCP 组件。
 
-```json
-{
-  "mcpServers": {
-    "guanlan": {
-      "command": "uvx",
-      "args": ["--from", "git+https://github.com/shenyangs/Guanlan.git", "guanlan-mcp"]
-    }
-  }
-}
+```bash
+uv tool install --force --upgrade --refresh --default-index https://pypi.org/simple 'guanlan[mcp]'
+command -v guanlan-mcp
 ```
 
-如果已经通过 `uv tool install` 或 `pipx install` 持久安装，也可以把 MCP command 直接写成：
+将返回的绝对路径填入客户端配置的 `command`，以便客户端连接到刚安装的版本。
 
 ```json
 {
   "mcpServers": {
     "guanlan": {
-      "command": "guanlan-mcp",
+      "command": "/path/to/guanlan-mcp",
       "args": []
     }
   }
 }
 ```
+
+升级条件和手动更新方式见[更新指南](update.md)。
 
 ## 完成检查
 

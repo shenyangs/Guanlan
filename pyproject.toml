@@ -1,6 +1,6 @@
 [project]
 name = "guanlan"
-version = "0.10.17"
+version = "0.10.18"
 description = "Guanlan: a China-aware source and platform router for AI agents."
 readme = "README.md"
 license = {text = "MIT"}
@@ -42,9 +42,9 @@ dependencies = [
 [project.optional-dependencies]
 browser = ["playwright>=1.40"]
 cookies = ["browser-cookie3>=0.19"]
-mcp = ["mcp[cli]>=1.26,<2"]
+mcp = ["mcp[cli]>=1.26,<2", "tomli>=2; python_version < '3.11'"]
 wechat = ["wechatsogou==4.5.4", "Werkzeug<1"]
-all = ["playwright>=1.40", "mcp[cli]>=1.26,<2", "browser-cookie3>=0.19"]
+all = ["playwright>=1.40", "mcp[cli]>=1.26,<2", "tomli>=2; python_version < '3.11'", "browser-cookie3>=0.19"]
 dev = [
     "pytest>=8.0",
     "ruff>=0.8",
@@ -52,6 +52,7 @@ dev = [
     "types-requests>=2.32",
     "types-PyYAML>=6.0",
     "mcp[cli]>=1.26,<2",
+    "tomli>=2; python_version < '3.11'",
 ]
 
 [project.scripts]

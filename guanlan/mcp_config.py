@@ -10,7 +10,7 @@ SUPPORTED_CLIENTS = ("generic", "claude", "cursor", "codex", "openwebui")
 
 
 def build_mcp_config(client: str = "generic", command: str = "guanlan-mcp", profile: str = "full") -> dict[str, Any]:
-    """Return a copyable read-only MCP client config."""
+    """Return a copyable local MCP client config."""
     client = (client or "generic").strip().lower()
     if client not in SUPPORTED_CLIENTS:
         raise ValueError(f"Unknown MCP client: {client}")
@@ -36,6 +36,7 @@ def format_mcp_config_markdown(client: str = "generic", command: str = "guanlan-
             f"- Profile: `{profile}`（默认 full；compact 保留 6 个核心只读工具；tasks 启用持久化 Research Case）",
             "- 用途: 让支持 MCP 的 Agent 调用观澜搜索、阅读、研究、热榜、回响和本地归档检索。",
             "- 边界: 默认只读；不会发布、评论、点赞、私信；不会主动读取浏览器 Cookie。",
+            "- 本地升级通过 `guanlan_update` 发起，安装需要在 MCP 客户端确认。",
             "",
             "```json",
             config_json,

@@ -36,6 +36,7 @@ EXPECTED_FULL_TOOLS = {
     "guanlan_archive_search",
     "guanlan_archive_context",
     "guanlan_archive_verify",
+    "guanlan_update",
 }
 
 
@@ -47,12 +48,16 @@ async def smoke(command: Path) -> None:
             tools = await session.list_tools()
 
     assert initialized.serverInfo.name == "guanlan"
+    assert initialized.serverInfo.version
     names = {tool.name for tool in tools.tools}
     assert names == EXPECTED_FULL_TOOLS, {
         "missing": sorted(EXPECTED_FULL_TOOLS - names),
         "extra": sorted(names - EXPECTED_FULL_TOOLS),
     }
     assert all(tool.inputSchema.get("type") == "object" for tool in tools.tools)
+    update_tool = next(tool for tool in tools.tools if tool.name == "guanlan_update")
+    assert update_tool.inputSchema["properties"]["action"]["enum"] == ["check", "install"]
+    assert update_tool.annotations and update_tool.annotations.readOnlyHint is False
     print(f"installed MCP stdio smoke passed: server=guanlan tools={len(names)}")
 
 

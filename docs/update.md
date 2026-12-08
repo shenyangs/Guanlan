@@ -1,13 +1,38 @@
 # 观澜更新指南
 
+## 从 0.5.x 直接升级
+
+0.5.x 可以直接升级到最新版。请在原安装渠道全量重装一次，有 MCP 客户端的用户在完成后重新连接观澜 MCP。
+
+| 安装渠道 | 全量重装命令 |
+| --- | --- |
+| uv | `uv tool install --force --upgrade --refresh --default-index https://pypi.org/simple 'guanlan[mcp]'` |
+| pipx | `pipx install --force 'guanlan[mcp]'` |
+| Homebrew | `brew update && brew reinstall shenyangs/tap/guanlan` |
+| pip | 在原 Python 环境内运行 `python -m pip install --upgrade --force-reinstall 'guanlan[mcp]'` |
+
+Homebrew 公式提供 CLI。需要 MCP 时，可用表中的 uv 命令安装 `guanlan[mcp]`，再把客户端指向 uv 安装的 `guanlan-mcp`。
+
+升级后运行 `guanlan version` 和 `guanlan doctor --install-check`，核对客户端指向的 `guanlan-mcp` 路径。旧版 CLI 也可以运行 `guanlan check-update` 查询最新版本。
+
+## 在 MCP 客户端中更新
+
+v0.10.18 起，本地 `guanlan-mcp` 会后台检查版本。有更新时，支持显示 MCP 日志的客户端会收到通知，`guanlan_status` 的文字输出也会显示提醒。`GUANLAN_UPDATE_CHECK=off` 可关闭版本检查。
+
+可以对 Agent 说「把观澜升级到最新版」。`guanlan_update` 会查询稳定版，安装时由客户端显示确认表单。核对目标版本和安装入口，勾选「确认升级」并提交。收到完成提示后，重新连接观澜 MCP，或重启 MCP 客户端以加载新版。
+
+一键升级适用于 macOS 和 Linux 上使用 `guanlan-mcp` 启动的标准 uv、pipx 或独立 pip 虚拟环境安装。它需要客户端支持 MCP 表单确认。Windows、系统 Python、源码、`uvx`、定制安装和远程 MCP 请通过各自的安装渠道更新。
+
+## Agent 全量更新协议
+
 本文档写给正在维护本地安装的 Agent。更新观澜时默认走“全量更新”：
 强制重装、刷新命令入口、核对版本和路径、运行最小 smoke。不要把 `brew upgrade`、
 `uv tool upgrade` 或 `pipx upgrade` 这类增量升级当成首选路径，因为它们容易留下旧入口，
 导致 Agent 实际调用的不是刚发布的版本。
 
-## Agent 全量更新协议
-
 把下面这段作为 Agent 更新观澜的固定流程：
+
+如果已有 MCP 安装，在 uv 或 pipx 的命令里保留 `guanlan[mcp]` 和原有可选组件。
 
 ```bash
 # 1) 选择一个安装路径。优先 uv，避免 Homebrew tap 缓存滞后。
