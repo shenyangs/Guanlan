@@ -57,7 +57,7 @@ CHANNEL_CATALOG = {
         "category": "dev",
         "risk_level": "low",
         "stability": "stable",
-        "verification": "verified",
+        "verification": "unverified",
         "auth": "optional",
         "batch": "allowed",
     },

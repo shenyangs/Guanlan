@@ -533,6 +533,27 @@ def _cmd_eval(args):
 
 def _cmd_quality(args):
     """Run Guanlan quality gates."""
+    if getattr(args, "quality_command", None) == "actions":
+        from guanlan.action_checks import format_actions, run_actions, select_actions
+
+        as_json = args.json or args.format == "json"
+        try:
+            if args.list:
+                actions = select_actions(channels=args.channel, selected=args.action)
+                samples = {a.name: {"sample": a.sample, "reason": a.reason} for a in actions}
+                print(json.dumps(samples, ensure_ascii=False, indent=2) if as_json else "\n".join(
+                    f"- {name} · {a['sample']} {a['reason']}" for name, a in samples.items()))
+                return
+            report = run_actions(channels=args.channel, selected=args.action, record=args.record_history,
+                                 history_path=args.history_path)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            raise SystemExit(2) from None
+        print(json.dumps(report, ensure_ascii=False, indent=2) if as_json else format_actions(report))
+        if args.strict and not report["all_passed"]:
+            raise SystemExit(1)
+        return
+
     from guanlan.quality import (
         format_backend_fixtures_report,
         format_coverage_jsonl,

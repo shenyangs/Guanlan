@@ -123,6 +123,7 @@ def create_watch_intent(
     watchlist_path: str = "",
     lens: str = "",
     schedule: str = "",
+    repos: list[str] | None = None,
     tags: list[str] | None = None,
     store_path: str | Path | None = None,
 ) -> dict[str, Any]:
@@ -153,6 +154,13 @@ def create_watch_intent(
         "last_fired_at": "",
         "seen": {},
     }
+    if repos:
+        from uuid import uuid4
+
+        from guanlan.project_watch import validate_repos
+
+        intent["repos"] = validate_repos(repos, site, scope, feed_source, watchlist_path)
+        intent["project_id"] = uuid4().hex
     store.setdefault("intents", []).append(intent)
     save_watch_store(store, store_path)
     return _public_intent(intent, include_seen=False)
@@ -186,11 +194,28 @@ def build_watch_plan(
     watchlist_path: str = "",
     lens: str = "",
     schedule: str = "",
+    repos: list[str] | None = None,
     limit: int = DEFAULT_SEARCH_LIMIT,
 ) -> dict[str, Any]:
     clean_query = query.strip()
     if not clean_query:
         raise ValueError("watch plan query is required")
+    if repos:
+        from guanlan.project_watch import validate_repos
+
+        repos = validate_repos(repos, site, scope, feed_source, watchlist_path)
+        parts = ["guanlan", "watch", "add", clean_query, "--profile", _normalize_profile(profile)]
+        for repo in repos:
+            parts.extend(["--repo", repo])
+        for flag, value in (("--site", site), ("--schedule", schedule), ("--lens", lens), ("--preset", preset)):
+            if value:
+                parts.extend([flag, value])
+        return {"query": clean_query, "mode": "project_releases", "repos": repos,
+                "suggested_feed_source": "github_release_api", "suggested_preset": preset,
+                "boundary": "公开稳定版，手动触发，默认不写历史，不发送通知。",
+                "commands": {"create": _shell_join(parts), "diagnostic_fire": "guanlan watch fire <id>",
+                             "recording_fire": "guanlan watch fire <id> --record-seen",
+                             "history": "guanlan watch history <id>"}}
     profile = _normalize_profile(profile)
     effective_limit = max(limit, 1)
     route_plan = _route_plan(clean_query, profile=profile, scope=scope, site=site, limit=effective_limit)
@@ -257,6 +282,16 @@ def fire_watch_intent(
     store, idx, intent = _find_intent(identifier, store_path=store_path)
     fired_at = _now_iso()
     limit = max(limit, 1)
+    if intent.get("repos"):
+        from guanlan.project_watch import fire_projects
+
+        report = fire_projects(intent, store_path=_watch_store_path(store_path), record=record_seen,
+                               observed=fired_at, limit=limit)
+        if record_seen:
+            intent.update(last_fired_at=fired_at, updated_at=fired_at, history_count=report["history_count"])
+            store["intents"][idx] = intent
+            save_watch_store(store, store_path)
+        return {**report, "intent": _public_intent(intent, include_seen=False)}
     route_plan = _route_plan(
         str(intent.get("query") or ""),
         profile=str(intent.get("profile") or "china"),
@@ -333,7 +368,7 @@ def format_watch_plan_markdown(plan: dict[str, Any]) -> str:
         "## 推荐命令",
     ]
     commands = plan.get("commands") or {}
-    for key in ("create", "diagnostic_fire", "recording_fire", "deep_research"):
+    for key in ("create", "diagnostic_fire", "recording_fire", "history", "deep_research"):
         if commands.get(key):
             lines.append(f"- {key}: `{commands[key]}`")
     notes = plan.get("notes") or []
@@ -379,12 +414,18 @@ def format_watch_intent_markdown(intent: dict[str, Any]) -> str:
         f"- seen_count: {intent.get('seen_count', 0)}",
         f"- last_fired_at: {intent.get('last_fired_at') or 'never'}",
     ]
+    if intent.get("repos"):
+        lines.append("关注仓库 " + ", ".join(intent["repos"]))
     if intent.get("tags"):
         lines.append(f"- tags: {', '.join(intent.get('tags') or [])}")
     return "\n".join(lines)
 
 
 def format_watch_fire_markdown(report: dict[str, Any]) -> str:
+    if report.get("mode") == "project_releases":
+        from guanlan.project_watch import format_projects
+
+        return format_projects(report)
     intent = report.get("intent") or {}
     lines = [
         f"# Guanlan Watch Fire / {intent.get('id', '')}",
@@ -426,7 +467,7 @@ def format_watch_fire_markdown(report: dict[str, Any]) -> str:
 def _public_intent(intent: dict[str, Any], *, include_seen: bool) -> dict[str, Any]:
     row = dict(intent)
     seen = row.get("seen") if isinstance(row.get("seen"), dict) else {}
-    row["seen_count"] = len(seen)
+    row["seen_count"] = row.get("history_count", len(seen))
     if not include_seen:
         row.pop("seen", None)
     return row

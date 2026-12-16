@@ -284,6 +284,27 @@ MCP 客户端安装入口：
 }
 ```
 
+## 公开项目、视频和操作实测
+
+```bash
+guanlan project search "Agent-Reach in:name" --json
+guanlan project info https://github.com/octocat/octocat.github.io --json
+guanlan project diff https://github.com/Panniantong/Agent-Reach --json
+guanlan video search python --json
+guanlan video info BV1rpWjevEip --json
+guanlan video subtitles rfscVS0vtbw --language en --json
+guanlan quality actions --list
+guanlan quality actions --action github.diff --strict --json
+```
+
+`project`、`video`、`quality actions` 和项目历史是 CLI 入口。MCP 的 `guanlan_feeds` 和 HTTP 的 `GET /feeds` 也接受 GitHub 仓库链接。B 站搜索和详情仅返回视频资料。YouTube 字幕依赖可选的 `yt-dlp`，仅请求匹配视频和语言的公开轨道。检查 `lines`、`source` 和 `start_ms`。遇到登录要求就停止。
+
+`quality actions` 的 `--channel` 和 `--action` 均可重复，合用时取交集。`--list` 不联网，`--strict` 遇到任何未通过项返回 1。`--record-history` 向 `~/.guanlan/quality/actions.jsonl` 追加检查结果，可用 `--history-path` 指定路径。每一轮都要单独报告。
+
+实测默认只使用公开样本。Exa 用可选的 `mcporter` 临时调用公开搜索，Open-WebSearch 还需 `open-websearch` 可执行文件，仅用请求模式查询百度和必应。两项都用临时目录隔离本机配置，只统计命中目标仓库的链接。授权渠道和外部转写服务默认跳过。
+
+`watch add 主题 --repo URL` 创建本地关注，可重复传入最多四个公开仓库。`watch fire ID` 默认预览，加 `--record-seen` 后保存基线或更新。`watch history ID --json` 可查看原文变化和快照编号。三个命令用同一 `--store` 路径，版本索引和归档保存在相邻的 `.projects.sqlite3` 和 `.archive.sqlite3` 文件。`--limit` 限制显示条数，不改变需要记录的更新数。没有启动轮询或通知服务。
+
 ## 推荐工作流
 
 ### 网页搜索

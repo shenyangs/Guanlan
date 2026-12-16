@@ -686,7 +686,8 @@ def _tool_definitions(profile: str = MCP_FULL_PROFILE) -> list[dict]:
                 "Discover high-quality public RSS content and source catalogs. "
                 "Use source=curated for curated reading RSS, curated-sources for the OPML catalog, "
                 "baidu-rss for dynamic Baidu hot topics, wechat-rss for dynamic WeChat hot articles, "
-                "list for source routing metadata, or pass a direct RSS/Atom URL. Prefer 80 items for discovery."
+                "list for source routing metadata, a public GitHub repository URL for releases, "
+                "or a direct RSS/Atom URL. Prefer 80 items for discovery. Read selected release pages before citing changes."
             ),
             "inputSchema": {
                 "type": "object",

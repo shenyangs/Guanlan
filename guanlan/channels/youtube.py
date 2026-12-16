@@ -6,7 +6,7 @@ import shutil
 from guanlan.utils.paths import get_ytdlp_config_path, render_ytdlp_fix_command
 from guanlan.utils.text import read_utf8_text
 
-from .base import Channel
+from .base import Channel, channel_hostname
 
 
 class YouTubeChannel(Channel):
@@ -16,9 +16,8 @@ class YouTubeChannel(Channel):
     tier = 0
 
     def can_handle(self, url: str) -> bool:
-        from urllib.parse import urlparse
-        d = urlparse(url).netloc.lower()
-        return "youtube.com" in d or "youtu.be" in d
+        host = channel_hostname(url)
+        return host in {"youtube.com", "youtu.be"} or host.endswith(".youtube.com")
 
     def check(self, config=None):
         if not shutil.which("yt-dlp"):

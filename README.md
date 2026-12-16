@@ -124,6 +124,21 @@ guanlan recipe run trajectory-map "Cursor 发展历程 竞品格局"
 
 更多命令见 [完整使用手册](docs/full-guide.md) 和 [Agent 使用指南](docs/agent-usage.md)。
 
+## 核对开源项目更新
+
+拿到 GitHub 仓库链接，可以先看发布记录，再核对两版发布说明。
+
+```bash
+repo=https://github.com/Panniantong/Agent-Reach
+guanlan feeds "$repo" --limit 80 --json
+guanlan project diff "$repo" --from-tag v1.6.1 --to-tag v1.6.2 --json
+guanlan quality actions --channel github --channel bilibili --strict
+```
+
+`project diff` 默认比较最近两次稳定发布，保留原文、行号和来源。仅在旧版说明中出现的文字不足以证明功能已删除。`quality actions` 实际请求公开样本，`--list` 可离线查看清单。
+
+持续关注可用 `guanlan watch add 竞品 --repo "$repo" --id project-news`，再运行 `guanlan watch fire project-news` 预览。加 `--record-seen` 才记录基线和变化，`guanlan watch history project-news` 离线回看。详见[逐项实测和复现步骤](docs/reports/agent-reach-2026-12-16.md)。
+
 ## 核对原文、变化和名单
 
 `guanlan read URL --question "Pro 年付价格" --format json` 会在 `question_evidence` 中列出匹配的原文行、网址和表头。用 `guanlan watch fire ID --fact-url URL --record-seen` 建立价格、日期或版本基线，之后去掉 `--record-seen` 即可查看与基线的差异。
@@ -134,7 +149,7 @@ guanlan recipe run trajectory-map "Cursor 发展历程 竞品格局"
 
 推荐任选一种方式。安装或升级后，先确认版本和路径，避免 Agent 调到旧版。
 
-**还在用 0.5.x？** 可直接升级到 v0.10.19，无需逐版安装。使用 MCP 的用户请按 [更新指南](docs/update.md) 保留 MCP 组件，升级后重新连接客户端。
+**还在用 0.5.x？** 可直接升级到 v0.10.20，无需逐版安装。使用 MCP 的用户请按 [更新指南](docs/update.md) 保留 MCP 组件，升级后重新连接客户端。
 
 ### Homebrew
 
@@ -165,7 +180,7 @@ guanlan read "https://example.com/" --backend direct --no-fallback-search --form
 guanlan status
 ```
 
-看到 `观澜 / Guanlan v0.10.19`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.10.20`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
 
 ## 给 Agent 复制的安装指令
 

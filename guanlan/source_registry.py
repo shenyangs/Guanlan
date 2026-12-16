@@ -511,7 +511,7 @@ _FEEDS: tuple[SourceEntry, ...] = (
         route_when="用户问公众号/微信生态最近热文、中文科技媒体热文、需要微信文章线索。",
         command="guanlan feeds wechat-rss --limit 80",
         confidence="medium-low",
-        caveat="第三方 RSS 聚合，适合线索发现；公众号全文仍可能受微信反爬、登录墙或转载链路影响。",
+        caveat="第三方聚合源缺少近七天有效文章时，使用 Wechat2RSS 的极客公园单号样本。仅作线索，不能据此判断平台热度。",
         risk_tags=("third_party_rss", "login_wall"),
     ),
     SourceEntry(

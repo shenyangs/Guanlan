@@ -43,6 +43,12 @@ metadata:
 
 面向 AI Agent 的中文互联网信源与平台路由器。根据用户意图选择对应分类。
 
+## 项目发布与操作实测
+
+- 公开 GitHub 项目更新用 `guanlan feeds URL --limit 80 --json` 发现线索，`guanlan project diff URL --json` 对比发布说明。原文行号对应 GitHub API 的 `body`。用 `guanlan project info URL` 单独核对元数据。详见 [开发工具](references/dev.md)。
+- 需要持续观察时用 `guanlan watch plan 主题 --repo URL`。`watch fire ID` 预览，显式 `--record-seen` 才写历史，`watch history ID` 离线回看。
+- 核验具体操作用 `guanlan quality actions --list` 选样本，再用 `--action 名称 --json` 执行。如需 B 站视频资料用 `guanlan video search 关键词`、`guanlan video info BV号`。YouTube 公开字幕用 `guanlan video subtitles 视频ID --language en --json`。只有取得带时间戳的台词才能引用字幕。
+
 ## Agent 运行规则
 
 核实单项事实时，用 `read URL --question "问题" --format json` 查看原文行和表头。做目录全量核查时，用 `map URL --include '成员路径' --check 关键词`，仅在已核实分母时传入 `--expected-count`，按 `members` 状态报告缺口。用 `watch fire ID --fact-url URL` 复核价格、日期和版本，只有显式加 `--record-seen` 才会更新比较基线。

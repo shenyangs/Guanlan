@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import gzip
 import html
+import io
 import json
 import re
 import time
@@ -53,6 +55,9 @@ CURATED_OPML_URL = (
 CURATED_RSS_BASE = "https://www." + _CURATED_DOMAIN + "/{language}/feeds/rss"
 AISHORT_BAIDU_RSS_URL = "https://rss.aishort.top/?type=baidu"
 AISHORT_WECHAT_RSS_URL = "https://rss.aishort.top/?type=wasi"
+# Public account feed listed at https://wechat2rss.xlab.app/list/all.html
+WECHAT_ACCOUNT_URL = "https://wechat2rss.xlab.app/feed/1a5aec98e71c707c8ca092bc2c255b9d4bac477d.xml"
+_WECHAT_MAX_BYTES = 4 * 1024 * 1024
 ARXIV_API_URL = "https://export.arxiv.org/api/query"
 AI_VERTICAL_ITEMS_URL = "https://aihot.virxact.com/api/public/items"
 AI_OFFICIAL_FEEDS: tuple[dict[str, Any], ...] = (
@@ -261,9 +266,41 @@ def list_feed_sources() -> dict[str, dict[str, Any]]:
     return list_feed_source_metadata()
 
 
+def github_repository_url(source: str) -> str:
+    """Accept only canonical public GitHub project or releases URLs."""
+    source = source.strip()
+    project = re.fullmatch(
+        r"https://github\.com/([a-z0-9][a-z0-9-]{0,38})/([a-z0-9_.-]{1,100})(?:/releases)?/?",
+        source,
+        re.I | re.ASCII,
+    )
+    if project:
+        owner, name = project.groups()
+        reserved = {
+            "orgs", "users", "topics", "settings", "marketplace", "features",
+            "collections", "sponsors", "login", "search", "explore", "trending",
+        }
+        if (
+            owner.lower() not in reserved
+            and name not in {".", ".."}
+            and not name.lower().endswith((".atom", ".rss", ".xml"))
+        ):
+            return f"https://github.com/{owner}/{name}"
+    return ""
+
+
 def resolve_feed_source(source: str) -> str:
-    """Resolve a feed source id or alias."""
-    key = (source or "curated").strip().lower()
+    """Resolve a named source, public GitHub project or explicit RSS/Atom URL."""
+    source = (source or "curated").strip()
+    if source.lower().startswith(("http://", "https://")):
+        # Only canonical project and releases pages imply a release feed.
+        # Preserve case-sensitive paths, queries and explicit feed URLs.
+        project = github_repository_url(source)
+        if project:
+            return project + "/releases.atom"
+        scheme, rest = source.split("://", 1)
+        return f"{scheme.lower()}://{rest}"
+    key = source.lower()
     return _SOURCE_ALIASES.get(key, key)
 
 
@@ -312,7 +349,19 @@ def _read_bytes(url: str, timeout: int = _TIMEOUT) -> bytes:
             "Accept": "application/rss+xml,application/atom+xml,application/xml,text/xml,*/*",
         },
     )
-    return read_url_bytes(req, timeout=timeout)
+    if url not in {AISHORT_WECHAT_RSS_URL, WECHAT_ACCOUNT_URL}:
+        return read_url_bytes(req, timeout=timeout)
+
+    req.add_header("Accept-Encoding", "gzip")
+    raw = read_url_bytes(req, timeout=timeout, max_bytes=_WECHAT_MAX_BYTES + 1)
+    if len(raw) > _WECHAT_MAX_BYTES:
+        raise ValueError("WeChat RSS transfer too large")
+    if raw.startswith(b"\x1f\x8b"):
+        with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
+            raw = stream.read(_WECHAT_MAX_BYTES + 1)
+        if len(raw) > _WECHAT_MAX_BYTES:
+            raise ValueError("WeChat RSS content too large")
+    return raw
 
 
 def _read_json(url: str, timeout: int = _TIMEOUT, headers: dict[str, str] | None = None) -> dict[str, Any]:
@@ -988,6 +1037,8 @@ def fetch_rss_feed(
     try:
         raw = _read_bytes(url)
         parsed = feedparser.parse(raw)
+        if source_id == "wechat-rss" and getattr(parsed, "bozo", False):
+            raise ValueError("Malformed WeChat RSS")
         if getattr(parsed, "bozo", False) and not getattr(parsed, "entries", []):
             raise RuntimeError(f"Could not parse RSS feed: {getattr(parsed, 'bozo_exception', 'unknown error')}")
         rows = _normalize_feed_entries(
@@ -1095,14 +1146,50 @@ def fetch_baidu_rss(limit: int = DEFAULT_FEEDS_LIMIT) -> list[dict[str, Any]]:
 
 
 def fetch_wechat_rss(limit: int = DEFAULT_FEEDS_LIMIT) -> list[dict[str, Any]]:
-    """Fetch dynamic hot WeChat article signals from a public RSS mirror."""
-    return fetch_rss_feed(
-        AISHORT_WECHAT_RSS_URL,
-        limit=limit,
-        source_id="wechat-rss",
-        category="wechat",
-        content_direction=FEED_SOURCE_CATALOG["wechat-rss"]["content_direction"],
-    )
+    """Preserve the distinction between aggregate and single-account signals."""
+    def fetch(url, provider):
+        rows = fetch_rss_feed(
+            url, limit=max(limit, DEFAULT_FEEDS_LIMIT), source_id="wechat-rss",
+            category="wechat", content_direction=FEED_SOURCE_CATALOG["wechat-rss"]["content_direction"],
+        )
+        now = time.time()
+        for row in rows:
+            state = row["feed_status"]
+            state.update(provider=provider, sample_scope="aggregate" if provider == "wasi" else "account")
+            if state["status"] != "fresh":
+                continue
+            timestamp = _feed_sort_value(row)
+            if not re.fullmatch(r"https?://mp\.weixin\.qq\.com/s(?:/[^?#\s]+|\?[^#\s]+)(?:[?#]\S*)?", row["url"]) or row["title"] in ("", row["url"]):
+                reason = "invalid_article"
+            elif not timestamp or timestamp > now:
+                reason = "unverified_date"
+            elif now - timestamp > 7 * 86400:
+                reason = "stale_source"
+            else:
+                continue
+            state.update(status=reason, stale=reason == "stale_source")
+            row["freshness"] = "dated" if state["stale"] else "unknown"
+            row["risk_tags"].append(reason)
+        return rows
+
+    primary = fetch(AISHORT_WECHAT_RSS_URL, "wasi")
+    recent = [r for r in primary if r["feed_status"]["status"] == "fresh"]
+    if not recent:
+        fallback = fetch(WECHAT_ACCOUNT_URL, "wechat2rss")
+        recent = [r for r in fallback if r["feed_status"]["status"] == "fresh"]
+        for row in recent:
+            row["feed_status"].update(
+                primary_status=primary[0]["feed_status"]["status"] if primary else "empty",
+                account="极客公园",
+            )
+            row["source_title"] = "极客公园（公众号样本）"
+            row["content_direction"] = "单个科技公众号近期文章，仅作线索。"
+            row["freshness"] = "dated"
+            row["risk_tags"].append("single_account_sample")
+    result = (recent or primary)[:max(1, limit)]
+    for rank, row in enumerate(result, 1):
+        row["rank"] = rank
+    return result
 
 
 def _split_keywords(value: Any) -> list[str]:
@@ -1488,7 +1575,11 @@ def format_feed_items_markdown(items: list[dict[str, Any]], title: str = "观澜
         if item.get("evidence_role"):
             meta.append(f"证据角色: {item['evidence_role']}")
         feed_status = item.get("feed_status") or {}
-        if feed_status.get("status") == "stale_cache":
+        if feed_status.get("account"):
+            meta.append(f"单个公众号样本 · {feed_status['account']} · 聚合源 {feed_status['primary_status']}")
+        if feed_status.get("status") in {"stale_source", "unverified_date", "invalid_article"}:
+            meta.append("未核实为近七天有效文章")
+        elif feed_status.get("status") == "stale_cache":
             meta.append("缓存兜底: 是")
         elif feed_status.get("status") == "error":
             meta.append("信源状态: 暂不可用")
@@ -1520,7 +1611,11 @@ def format_feed_items_context(items: list[dict[str, Any]], title: str = "观澜�
         feed_status = item.get("feed_status") or {}
         if feed_status:
             lines.append(f"  feed_status: {feed_status.get('status', '')}")
-            if feed_status.get("stale"):
+            if feed_status.get("account"):
+                lines.append(f"  boundary: 仅为{feed_status['account']}公众号样本，聚合源 {feed_status['primary_status']}。")
+            elif feed_status.get("status") in {"stale_source", "unverified_date", "invalid_article"}:
+                lines.append("  boundary: 未核实为近七天有效文章。")
+            elif feed_status.get("stale"):
                 lines.append("  boundary: 当前条目来自最近成功缓存，外部 RSS 源本次请求失败。")
             elif feed_status.get("status") == "error":
                 lines.append("  boundary: 外部 RSS 源本次请求失败，且本机没有可用缓存。")

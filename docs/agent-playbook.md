@@ -47,6 +47,12 @@ Guanlan 不是“单次泛搜引擎”，而是给 Agent 用的中文互联网�
 - 需要 1 小时内突发进展的任务
 - 无意义 query、超长 query、多实体超密集 query 的最终判断
 
+## 核对公开项目更新与渠道能力
+
+- 已知 GitHub 仓库，先用 `feeds URL --limit 80 --json` 定位发布页。用 `project diff URL --json` 比较发布说明。引用原文需标注版本和 API 正文行号。若要证明功能已落地，还需核对代码或实测。没有 README 时用 `project info URL` 查看元数据。
+- 用户要持续跟踪公开稳定版时，用 `watch plan 主题 --repo URL`。仅在需要保存历史时用 `watch fire ID --record-seen`。`watch history ID` 支持离线复核。同一仓库含多个产品时先核对标签，再选定需要对比的版本。
+- `doctor` 用于环境诊断。实测使用 `quality actions --channel github --json` 等具体样本。保留每个操作的时间、结果和原因。缓存、元数据、依赖就绪和授权缺失均不能证明正文或字幕可用。
+
 ## 默认工作流策略
 
 核实单项事实时，用 `read URL --question "问题" --format json` 查看原文行和表头。做目录全量核查时，用 `map URL --include '成员路径' --check 关键词`，仅在已核实分母时传入 `--expected-count`，按 `members` 状态报告缺口。用 `watch fire ID --fact-url URL` 复核价格、日期和版本，只有显式加 `--record-seen` 才会更新比较基线。

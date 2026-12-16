@@ -1219,7 +1219,7 @@ def _hotboard_common_aliases() -> dict[str, str]:
         return {}
 
 
-def fetch_vvhan(source: str = "all", limit: int = DEFAULT_HOTNEWS_LIMIT) -> list[dict[str, Any]]:
+def fetch_vvhan(source: str = "all", limit: int = DEFAULT_HOTNEWS_LIMIT, *, use_cache: bool = True) -> list[dict[str, Any]]:
     """Fetch VVHan/HotList-Web aggregate API and normalize rows with freshness metadata."""
     source_key = (source or "all").strip()
     provider_source = VVHAN_TYPE_ALIASES.get(source_key.lower(), source_key)
@@ -1270,6 +1270,8 @@ def fetch_vvhan(source: str = "all", limit: int = DEFAULT_HOTNEWS_LIMIT) -> list
         )
         return _flag_stale_vvhan_items(items)
 
+    if not use_cache:
+        return _fetch()[: max(limit, 1)]
     return _fetch_external_with_cache("vvhan", source_key, _fetch)[: max(limit, 1)]
 
 

@@ -724,7 +724,7 @@ def main():
     # ── feeds ──
     p_feeds = sub.add_parser("feeds", help="Discover high-quality public RSS content and source catalogs")
     p_feeds.add_argument("source", nargs="?", default="curated",
-                         help="Source: curated, ai-official, ai-media, ai-vertical, arxiv, watchlist, curated-sources, baidu-rss, wechat-rss, list, or a direct RSS/Atom URL")
+                         help="Source: curated, ai-official, ai-media, ai-vertical, arxiv, watchlist, curated-sources, baidu-rss, wechat-rss, list, a GitHub repository URL for releases, or a direct RSS/Atom URL")
     p_feeds.add_argument("--limit", type=int, default=DEFAULT_FEEDS_LIMIT,
                          help="Maximum number of items or sources")
     p_feeds.add_argument("--language", choices=["zh", "en"], default="zh",
@@ -784,6 +784,11 @@ def main():
     p_daily.add_argument("--format", choices=["markdown", "json", "context", "html", "im"], default="markdown", help="Output format")
     p_daily.add_argument("--json", action="store_true", help="Print normalized JSON instead of Markdown")
 
+    from guanlan.commands.project import add_project_parser
+    from guanlan.commands.video import add_video_parser
+    add_project_parser(sub)
+    add_video_parser(sub)
+
     # ── watch ──
     p_watch = sub.add_parser("watch", help="Manage standing research intents for Guanlan radar workflows")
     watch_sub = p_watch.add_subparsers(dest="watch_command", help="Watch commands")
@@ -818,6 +823,16 @@ def main():
     p_watch_add.add_argument("--format", choices=["markdown", "json"], default="markdown", help="Output format")
     p_watch_add.add_argument("--json", action="store_true", help="Print normalized JSON instead of Markdown")
     p_watch_add.add_argument("--store", default="", help="Optional watch store path")
+
+    for watch_parser in (p_watch_add, p_watch_plan):
+        watch_parser.add_argument("--repo", dest="repos", action="append", help="关注公开 GitHub 仓库，可重复指定至多 4 个")
+
+    p_history = watch_sub.add_parser("history", help="离线查看已记录的仓库版本与引文")
+    p_history.add_argument("identifier")
+    p_history.add_argument("--store", default="")
+    p_history.add_argument("--limit", type=int, default=30)
+    p_history.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p_history.add_argument("--json", action="store_true")
 
     p_watch_list = watch_sub.add_parser("list", help="List saved watch intents")
     p_watch_list.add_argument("--format", choices=["markdown", "json"], default="markdown", help="Output format")
@@ -1215,6 +1230,16 @@ def main():
     p_quality_robustness.add_argument("--limit", type=int, default=50,
                                       help="Live probe result limit")
     p_quality_robustness.add_argument("--format", choices=["markdown", "json", "jsonl"], default="markdown")
+    p_actions = quality_sub.add_parser("actions", help="逐项核验公开操作是否实际取得有效内容")
+    p_actions.add_argument("--channel", action="append", help="渠道名，可重复")
+    p_actions.add_argument("--action", action="append", help="操作名，可重复")
+    p_actions.add_argument("--strict", action="store_true", help="任何一项未通过时返回非零退出码")
+    p_actions.add_argument("--list", action="store_true", help="仅列出样本，不访问网络")
+    p_actions.add_argument("--record-history", action="store_true")
+    p_actions.add_argument("--history-path")
+    p_actions.add_argument("--format", choices=["json", "markdown"], default="markdown")
+    p_actions.add_argument("--json", action="store_true")
+
     p_quality_live = quality_sub.add_parser("live-smoke", help="Run optional live network smoke probes")
     p_quality_live.add_argument("--limit", type=int, default=5,
                                 help="Live probe result limit")
@@ -1412,6 +1437,12 @@ def _dispatch_command(args):
         _cmd_feeds(args)
     elif args.command == "daily":
         _cmd_daily(args)
+    elif args.command == "video":
+        from guanlan.commands.video import run_video
+        run_video(args)
+    elif args.command == "project":
+        from guanlan.commands.project import run_project
+        run_project(args)
     elif args.command == "watch":
         _cmd_watch_intents(args)
     elif args.command == "read":

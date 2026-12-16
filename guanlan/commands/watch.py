@@ -33,6 +33,7 @@ def _cmd_watch_intents(args):
         if command == "plan":
             payload = build_watch_plan(
                 args.query,
+                repos=getattr(args, "repos", None),
                 profile=args.profile,
                 scope=args.scope or "",
                 site=args.site or "",
@@ -51,6 +52,7 @@ def _cmd_watch_intents(args):
         if command == "add":
             payload = create_watch_intent(
                 args.query,
+                repos=getattr(args, "repos", None),
                 name=args.name or "",
                 intent_id=args.intent_id or "",
                 profile=args.profile,
@@ -68,6 +70,14 @@ def _cmd_watch_intents(args):
                 print(json.dumps(payload, ensure_ascii=False, indent=2))
             else:
                 print(format_watch_intent_markdown(payload))
+            return
+        if command == "history":
+            from guanlan.project_watch import format_projects, project_history
+            from guanlan.watch import _watch_store_path
+
+            intent = get_watch_intent(args.identifier, store_path=store_path)
+            payload = project_history(intent, _watch_store_path(store_path), max(args.limit, 1))
+            print(json.dumps(payload, ensure_ascii=False, indent=2) if output_format == "json" else format_projects(payload))
             return
         if command == "list":
             payload = list_watch_intents(store_path=store_path)
@@ -95,6 +105,8 @@ def _cmd_watch_intents(args):
             from guanlan.watch_facts import check_watch_pages
 
             intent = get_watch_intent(args.identifier, store_path=store_path)
+            if intent.get("repos"):
+                raise ValueError("--fact-url 请使用独立的普通关注项")
             report = check_watch_pages(intent, args.fact_url, record=args.record_seen, store_path=_watch_store_path(store_path))
             if output_format == "json":
                 print(json.dumps(report, ensure_ascii=False, indent=2))

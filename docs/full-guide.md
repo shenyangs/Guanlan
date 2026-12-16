@@ -231,7 +231,7 @@ guanlan version
 guanlan doctor
 ```
 
-看到 `观澜 / Guanlan v0.10.19`，并且 `doctor` 通过基础自检，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.10.20`，并且 `doctor` 通过基础自检，就说明基础部署成功。
 
 如果 Homebrew 装出来的版本低于这里标注的版本，通常是 tap 或本地缓存滞后。先运行：
 
@@ -407,6 +407,24 @@ guanlan configure --from-browser chrome
 `guanlan map URL --include '/dept/*' --check 声学 --read-top 2 --format json > group1.json` 核查匹配的成员链接。若已从官方目录核实总数，可在每一轮传入相同的 `--expected-count N`。下一批使用相同的目录与筛选条件，加 `--offset 2 --previous-report group1.json`。正文截断且未命中时标为 `partial_read`。仅当声明分母与目录匹配、全部成员都命中或已完整读取未命中时，`complete` 才为真。完成范围限于该目录及成员页。
 
 从源码目录运行 `uv run python -m scripts.benchmark_grounded_search` 可重放中文问题及其改写，查看每题的参照链接、前五命中和前两篇是否含参照答案。
+
+## 核对项目和渠道
+
+```bash
+repo=https://github.com/Panniantong/Agent-Reach
+guanlan project info "$repo" --json
+guanlan project diff "$repo" --from-tag v1.6.1 --to-tag v1.6.2 --json
+guanlan watch add 项目更新 --repo "$repo" --id release-news
+guanlan watch fire release-news
+guanlan watch fire release-news --record-seen
+guanlan watch history release-news --json
+guanlan quality actions --list
+guanlan quality actions --channel github --channel bilibili --strict
+```
+
+默认比较最近两次稳定发布。版本说明的文字差异需要回到原文核对。首次使用 `--record-seen` 建立基线，之后可看中间版本和同一标签的说明修订。一次最多关注四个仓库。命令只在调用时运行。
+
+`quality actions` 使用固定的公开样本。只要所选操作包含失败、受限或跳过，`--strict` 就返回非零。微信订阅优先使用聚合源，缺少七天内有效链接时会标明单号样本和原源状态。查看[逐项结果与复测步骤](reports/agent-reach-2026-12-16.md)。
 
 ## 命令速查
 

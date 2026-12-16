@@ -9352,13 +9352,9 @@ def _looks_like_ad(item: SearchResult) -> bool:
 
 
 def _is_weak_read(text: str) -> bool:
-    normalized = _collapse_ws(text)
-    if len(normalized) < _MIN_USEFUL_READ_CHARS:
-        return True
-    if _looks_mojibake(normalized):
-        return True
-    lowered = normalized.lower()
-    return any(marker in lowered for marker in _WEAK_READ_MARKERS)
+    from guanlan.web._read_impl import assess_read_quality
+
+    return assess_read_quality(text)["weak"]
 
 
 def _read_should_fallback(quality: dict[str, Any], strict: bool = False) -> bool:

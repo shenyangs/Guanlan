@@ -207,7 +207,12 @@ def _signals(
     if _looks_finance_url(url):
         output.append("finance_dynamic_candidate")
     lowered = (content or "").lower()
-    if any(item in lowered for item in ("验证码", "访问受限", "access denied", "captcha", "请先登录", "login")):
+    # Reuse the read verdict for challenge markers. A CLI command containing
+    # "login" in a README or release note is not itself a sign-in prompt.
+    gate_markers = {"验证码", "访问受限", "access denied", "captcha", "请先登录", "login"}
+    if gate_markers.intersection(quality_report.get("blocked_markers") or ()) or (
+        not quality_report.get("usable") and "login" in lowered
+    ):
         output.append("access_gate")
     if any(item in lowered for item in ("window.location.href", "upgrade_browser", "galileotelemetry", "数据加载中")):
         output.append("script_or_app_shell")

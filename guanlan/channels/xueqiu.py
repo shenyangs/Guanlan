@@ -5,6 +5,7 @@ import http.cookiejar
 import json
 import os
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any
@@ -25,6 +26,10 @@ _XUEQIU_HOME = "https://xueqiu.com"
 _cookie_jar = http.cookiejar.CookieJar()
 _opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(_cookie_jar))
 _cookies_initialized = False
+
+
+class XueqiuSessionRequired(ValueError):
+    """Anonymous quote endpoint explicitly requested a new session."""
 
 
 def _inject_cookie_string(cookie_str: str) -> None:
@@ -153,12 +158,40 @@ class XueqiuChannel(Channel):
                 "请先登录雪球后运行：guanlan configure --from-browser chrome"
             )
 
-    def get_stock_quote(self, symbol: str) -> dict:
-        data = _get_json(f"https://stock.xueqiu.com/v5/stock/batch/quote.json?symbol={symbol}")
+    def get_stock_quote(self, symbol: str, *, public_only: bool = False) -> dict:
+        from guanlan.stockdata import normalize_symbol
+
+        normalized = normalize_symbol(symbol)
+        if re.fullmatch(r"(?:sh|sz|bj)\d{6}", normalized):
+            symbol = normalized.upper()
+        url = "https://stock.xueqiu.com/v5/stock/batch/quote.json?" + urllib.parse.urlencode({"symbol": symbol})
+        if public_only:
+            from guanlan.network_execution import read_url_payload
+
+            req = urllib.request.Request(url, headers={"User-Agent": _UA, "Referer": _REFERER})
+            try:
+                data = json.loads(read_url_payload(req, timeout=_TIMEOUT, max_bytes=1024 * 1024, public_url_policy=True).body)
+            except urllib.error.HTTPError as exc:
+                if exc.code != 400:
+                    raise
+                try:
+                    with exc:
+                        error = json.loads(exc.read(4096))
+                except (ValueError, OSError):
+                    error = {}
+                if isinstance(error, dict) and str(error.get("error_code")) == "400016":
+                    raise XueqiuSessionRequired("雪球需要重新登录") from None
+                raise
+            if isinstance(data, dict) and str(data.get("error_code")) == "400016":
+                raise XueqiuSessionRequired("雪球需要重新登录")
+        else:
+            data = _get_json(url)
         items = (data.get("data") or {}).get("items") or []
         q = (items[0].get("quote") or {}) if items else {}
+        if not q.get("symbol") or q.get("current") is None:
+            raise ValueError("雪球未返回有效行情")
         return {
-            "symbol": q.get("symbol", symbol),
+            "symbol": q["symbol"],
             "name": q.get("name", ""),
             "current": q.get("current"),
             "percent": q.get("percent"),

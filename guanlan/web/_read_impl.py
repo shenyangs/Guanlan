@@ -463,6 +463,28 @@ def _attach_read_evidence(packet: dict[str, Any]) -> dict[str, Any]:
     return packet
 
 
+def _blocked_read_markers(text: str, normalized: str) -> list[str]:
+    """Keep access prompts, discounting explicit feature listings in long articles."""
+    lowered = normalized.lower()
+    if len(lowered) >= 500 and "验证码" in lowered:
+        # Remove only descriptive occurrences. A second prompt on the same page
+        # must still block both backend selection and page-body citation.
+        lowered = re.sub(
+            r"(?:支持|内置|提供|包含|集成|、)\s*验证码(?:处理|识别|服务)(?=[、，。；和及等]|$)",
+            " ",
+            lowered,
+        )
+    markers = [marker for marker in _base()._WEAK_READ_MARKERS if marker in lowered]
+    if "login" in lowered and re.search(
+        r"\A\s*(?:title:[ \t]*)?login(?:[ \t]+[-|·].*)?[.! \t\r]*$"
+        r"|^[ \t]*(?:login required|(?:please )?login to (?:continue|view|access))\b",
+        text,
+        re.I | re.M,
+    ):
+        markers.append("login")
+    return markers
+
+
 def assess_read_quality(text: str) -> dict[str, Any]:
     """Return a lightweight readability/noise score for extracted content."""
     base = _base()
@@ -495,7 +517,7 @@ def assess_read_quality(text: str) -> dict[str, Any]:
     weak = (
         len(normalized) < base._MIN_USEFUL_READ_CHARS
         or mojibake
-        or any(marker in normalized.lower() for marker in base._WEAK_READ_MARKERS)
+        or bool(_blocked_read_markers(text, normalized))
     )
     score = 100
     if fallback:
@@ -563,7 +585,7 @@ def build_read_quality_report(
         max(0.0, 1.0 - min(quality.get("noise_ratio", 0) * 3 + link_like_lines / max(len(lines), 1), 0.95)),
         3,
     )
-    blocked_markers = [marker for marker in base._WEAK_READ_MARKERS if marker in base._collapse_ws(normalized).lower()]
+    blocked_markers = _blocked_read_markers(normalized, base._collapse_ws(normalized))
     dynamic_shell = _looks_like_dynamic_finance_shell(
         normalized,
         url=url,

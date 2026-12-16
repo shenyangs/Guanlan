@@ -13,6 +13,20 @@ After installation, agents call upstream tools directly.
 import os
 from abc import ABC, abstractmethod
 from typing import List, Tuple
+from urllib.parse import urlsplit
+
+
+def channel_hostname(url: str) -> str:
+    """Return the host for channel selection only, without performing a fetch."""
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme not in {"http", "https"} or parsed.username is not None:
+            return ""
+        if parsed.port is not None and parsed.port not in (80, 443):
+            return ""
+        return parsed.hostname or ""
+    except ValueError:
+        return ""
 
 
 class Channel(ABC):
