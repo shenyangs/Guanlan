@@ -59,7 +59,7 @@ AISHORT_WECHAT_RSS_URL = "https://rss.aishort.top/?type=wasi"
 WECHAT_ACCOUNT_URL = "https://wechat2rss.xlab.app/feed/1a5aec98e71c707c8ca092bc2c255b9d4bac477d.xml"
 _WECHAT_MAX_BYTES = 4 * 1024 * 1024
 ARXIV_API_URL = "https://export.arxiv.org/api/query"
-AI_VERTICAL_ITEMS_URL = "https://aihot.virxact.com/api/public/items"
+AI_VERTICAL_ITEMS_URL = "https://aihot.news/api/v1/items"
 AI_OFFICIAL_FEEDS: tuple[dict[str, Any], ...] = (
     {
         "title": "OpenAI News",
@@ -445,12 +445,16 @@ def _annotate_feed_status(
     for rank, item in enumerate(rows, 1):
         row = dict(item)
         row["rank"] = rank
+        raw_status = item.get("feed_status")
+        existing_status: dict[str, Any] = raw_status if isinstance(raw_status, dict) else {}
         row["feed_status"] = {
             "status": status,
             "source_id": source_id,
             "stale": bool(stale),
             "error": error,
         }
+        if existing_status.get("next_cursor"):
+            row["feed_status"]["next_cursor"] = str(existing_status["next_cursor"])
         if network_diagnostic:
             row["feed_status"]["network_diagnostic"] = dict(network_diagnostic)
         if stale:
@@ -660,43 +664,100 @@ def infer_ai_vertical_category(query: str = "", category: str | None = None) -> 
     return None
 
 
+def _parse_iso_timestamp(value: str | None) -> float | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except Exception:
+        return None
+
+
 def build_ai_vertical_items_url(
     *,
     mode: str = "selected",
     category: str | None = None,
     keyword: str | None = None,
     since: str | None = None,
-    take: int = DEFAULT_FEEDS_LIMIT,
+    limit: int | None = None,
+    take: int | None = None,
+    window: str = "7d",
+    by: str | None = None,
     cursor: str | None = None,
 ) -> str:
     """Build the read-only AI vertical source URL used internally by routing."""
     clean_mode = "all" if (mode or "").strip().lower() == "all" else "selected"
-    params: dict[str, str] = {"mode": clean_mode, "take": str(max(1, min(int(take), 100)))}
+    effective_limit = limit if limit is not None else (take if take is not None else DEFAULT_FEEDS_LIMIT)
+    clean_window = "24h" if (window or "").strip().lower() == "24h" else "7d"
+    params: dict[str, str] = {
+        "mode": clean_mode,
+        "window": clean_window,
+        "limit": str(max(1, min(int(effective_limit), 100))),
+    }
     clean_category = infer_ai_vertical_category(category=category)
     if clean_category:
         params["category"] = clean_category
     clean_keyword = (keyword or "").strip()
     if len(clean_keyword) >= 2:
         params["q"] = clean_keyword[:200]
-    if since:
-        params["since"] = since
+    clean_by = (by or "").strip().lower()
+    if clean_by in {"published", "timeline"}:
+        params["by"] = clean_by
     if cursor:
         params["cursor"] = cursor
     return AI_VERTICAL_ITEMS_URL + "?" + urllib.parse.urlencode(params)
 
 
-def _normalize_ai_vertical_items(data: dict[str, Any], *, source_url: str, limit: int) -> list[dict[str, Any]]:
-    rows = data.get("items") if isinstance(data.get("items"), list) else []
+def _normalize_ai_vertical_items(
+    data: dict[str, Any],
+    *,
+    source_url: str,
+    limit: int,
+    since: str | None = None,
+) -> list[dict[str, Any]]:
+    raw_rows = data.get("items")
+    rows: list[Any] = raw_rows if isinstance(raw_rows, list) else []
+    raw_page = data.get("page")
+    page: dict[str, Any] = raw_page if isinstance(raw_page, dict) else {}
+    next_cursor = _clean_text(page.get("nextCursor"))
+    since_ts = _parse_iso_timestamp(since)
     items: list[dict[str, Any]] = []
-    for row in rows[: max(limit, 1)]:
+    for row in rows:
+        if len(items) >= max(limit, 1):
+            break
         if not isinstance(row, dict):
             continue
-        url = _clean_text(row.get("url"))
-        title = _clean_text(row.get("title") or row.get("title_en") or url)
+        raw_links = row.get("links")
+        links: dict[str, Any] = raw_links if isinstance(raw_links, dict) else {}
+        url = _clean_text(links.get("original") or row.get("url") or links.get("aihot"))
+        title = _clean_text(row.get("title") or row.get("originalTitle") or row.get("title_en") or url)
         if not title and not url:
             continue
+        published_at = _clean_text(row.get("publishedAt") or row.get("discoveredAt"))
+        if since_ts is not None:
+            item_ts = _parse_iso_timestamp(published_at)
+            if item_ts is not None and item_ts < since_ts:
+                continue
+        raw_source = row.get("source")
+        if isinstance(raw_source, dict):
+            author = _clean_text(raw_source.get("name") or raw_source.get("title") or raw_source.get("id"))
+        else:
+            author = _clean_text(raw_source)
         source_card = _source_card_for_feed(url, "ai-vertical")
         category = _clean_text(row.get("category")) or "ai"
+        status_payload: dict[str, Any] = {
+            "status": "fresh",
+            "source_id": "ai-vertical",
+            "stale": False,
+            "error": "",
+            "url": source_url,
+        }
+        if next_cursor:
+            status_payload["next_cursor"] = next_cursor
         item = FeedItem(
             title=title or url,
             url=url,
@@ -704,8 +765,8 @@ def _normalize_ai_vertical_items(data: dict[str, Any], *, source_url: str, limit
             source_title="AI 垂类精选动态源",
             category=category,
             content_direction=FEED_SOURCE_CATALOG["ai-vertical"]["content_direction"],
-            published_at=_clean_text(row.get("publishedAt")),
-            author=_clean_text(row.get("source")),
+            published_at=published_at,
+            author=author,
             summary=_clean_text(row.get("summary"), max_chars=900),
             tags=_unique(["ai", category]),
             metrics={"item_id": _clean_text(row.get("id"))} if row.get("id") else {},
@@ -713,10 +774,10 @@ def _normalize_ai_vertical_items(data: dict[str, Any], *, source_url: str, limit
             source_confidence=str(FEED_SOURCE_CATALOG["ai-vertical"].get("confidence") or "medium"),
             evidence_role=_feed_evidence_role("ai-vertical", "ai"),
             source_card=source_card,
-            freshness=_feed_freshness("ai-vertical", _clean_text(row.get("publishedAt"))),
+            freshness=_feed_freshness("ai-vertical", published_at),
             fetched_at=_now_iso(),
             risk_tags=_unique(_feed_risk_tags("ai-vertical", source_card)),
-            feed_status={"status": "fresh", "source_id": "ai-vertical", "stale": False, "error": "", "url": source_url},
+            feed_status=status_payload,
         )
         items.append(item.to_dict())
     return items
@@ -730,6 +791,8 @@ def fetch_ai_vertical_signals(
     mode: str = "selected",
     keyword: str | None = None,
     since: str | None = None,
+    window: str = "7d",
+    by: str | None = None,
 ) -> list[dict[str, Any]]:
     """Fetch the internal AI vertical discovery source for AI/WPS routing."""
     inferred_category = infer_ai_vertical_category(query, category)
@@ -739,7 +802,9 @@ def fetch_ai_vertical_signals(
         category=inferred_category,
         keyword=query_keyword,
         since=since,
-        take=min(max(limit, 1), 100),
+        limit=min(max(limit, 1), 100),
+        window=window,
+        by=by,
     )
     cache_key = _feed_cache_key(
         "ai-vertical",
@@ -750,11 +815,13 @@ def fetch_ai_vertical_signals(
             "keyword": query_keyword,
             "mode": mode,
             "since": since or "",
+            "window": window,
+            "by": by or "",
         },
     )
     try:
         data = _read_json(url)
-        items = _normalize_ai_vertical_items(data, source_url=url, limit=limit)
+        items = _normalize_ai_vertical_items(data, source_url=url, limit=limit, since=since)
         items = _annotate_feed_status(items, "fresh", source_id="ai-vertical")
         _feed_cache_set("ai-vertical", cache_key, {"items": items, "url": url, "source_id": "ai-vertical"})
         return items[: max(limit, 1)]

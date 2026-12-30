@@ -139,7 +139,7 @@
 | source_id | 名称 | 平台 | 类别 | 状态 | 源/URL | 证据角色 |
 | --- | --- | --- | --- | --- | --- | --- |
 | curated | 精品内容流 | rss | reading | stable | https://www.bestblogs.dev/{language}/feeds/rss | reading_discovery_signal |
-| ai-vertical | AI 垂类精选动态源 | aihot | ai | best-effort | aihot.virxact.com | ai_vertical_discovery_signal |
+| ai-vertical | AI 垂类精选动态源 | aihot | ai | best-effort | aihot.news | ai_vertical_discovery_signal |
 | curated-sources | 精品源目录 | opml | source_catalog | stable | https://raw.githubusercontent.com/ginobefun/BestBlogs/main/BestBlogs_RSS_ALL.opml | source_catalog_entry |
 | baidu-rss | 百度实时热点 RSS | baidu-rss | hotnews | best-effort | https://rss.aishort.top/?type=baidu | fresh_trend_signal |
 | wechat-rss | 微信热门文章 RSS | wechat-rss | wechat | best-effort | https://rss.aishort.top/?type=wasi | wechat_article_signal |
