@@ -563,3 +563,61 @@ def test_compact_feed_items_keeps_source_evidence():
     assert compact[0]["evidence_role"] == "fresh_trend_signal"
     assert compact[0]["source_card"]["domain"] == "example.com"
     assert len(compact[0]["summary"]) <= 12
+
+
+def test_ai_vertical_v1_url_and_payload_normalization(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    calls = []
+
+    def fake_read_json(url, **_kwargs):
+        calls.append(url)
+        return {
+            "schemaVersion": 1,
+            "items": [
+                {
+                    "id": "v1-new",
+                    "title": "AIHOT v1 新条目",
+                    "originalTitle": "Original New Item",
+                    "summary": "新接口摘要",
+                    "source": {"name": "OpenAI Blog"},
+                    "links": {
+                        "aihot": "https://aihot.news/items/v1-new",
+                        "original": "https://openai.com/index/new-item",
+                    },
+                    "publishedAt": "2026-12-28T12:00:00.000Z",
+                    "discoveredAt": "2026-12-28T12:05:00.000Z",
+                    "category": "ai-products",
+                },
+                {
+                    "id": "v1-old",
+                    "title": "AIHOT v1 旧条目",
+                    "summary": "超出 since 的旧条目",
+                    "source": {"name": "Old Source"},
+                    "links": {
+                        "aihot": "https://aihot.news/items/v1-old",
+                        "original": "https://example.com/old-item",
+                    },
+                    "publishedAt": "2026-12-20T00:00:00.000Z",
+                    "category": "ai-products",
+                },
+            ],
+            "page": {"count": 2, "hasMore": True, "nextCursor": "cur-next-1"},
+        }
+
+    monkeypatch.setattr(feeds, "_read_json", fake_read_json)
+
+    items = feeds.fetch_ai_vertical_signals(
+        "AI Agent 产品",
+        limit=5,
+        since="2026-12-25T00:00:00Z",
+    )
+
+    assert calls[0].startswith("https://aihot.news/api/v1/items?")
+    assert "limit=5" in calls[0]
+    assert "take=" not in calls[0]
+    assert "window=7d" in calls[0]
+    assert "since=" not in calls[0]
+    assert len(items) == 1
+    assert items[0]["url"] == "https://openai.com/index/new-item"
+    assert items[0]["author"] == "OpenAI Blog"
+    assert items[0]["feed_status"]["next_cursor"] == "cur-next-1"

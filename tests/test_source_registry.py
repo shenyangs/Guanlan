@@ -117,3 +117,8 @@ def test_feeds_module_uses_registry_feed_catalog():
 
     assert feeds.list_feed_sources() == source_registry.list_feed_sources()
     assert feeds.FEED_SOURCE_CATALOG == source_registry.list_feed_sources()
+
+
+def test_ai_vertical_source_domain_is_aihot_news():
+    feeds = source_registry.list_feed_sources()
+    assert feeds["ai-vertical"]["source_domain"] == "aihot.news"
