@@ -2,7 +2,16 @@
 
 这份判断基于 `/Users/sam/Downloads/codex/test/docs/aihot_public_source_surface_2026-05-07.md`，只使用 AIHOT 公开页面暴露出来的信源身份，不复刻其内部评分、阈值、聚类或私有策略。
 
-## 总体结论
+## 当前接入
+
+按 [AIHOT 官方说明](https://aihot.news/agent?tab=api) 和 [OpenAPI](https://aihot.news/openapi-v1.json)，公开条目已迁至 `https://aihot.news/api/v1/items`。旧版游标不能跨版本使用。JSON 和 [RSS](https://aihot.news/feed.xml) 均匿名访问，无需账号、密钥或付费，客户端应声明 `Accept-Encoding: gzip`。
+
+- `ai-vertical` 和 `aihot` 沿用原有输出字段。默认取最近 7 天精选，支持 `24h`。指定绝对起始时间时，在上游可用窗口内按发布时间过滤，不能回查更早记录。
+- 关键词查询使用 `mode=all` 和 2 至 200 个字符的 `q`。单页最多 100 条。订阅源沿用同一查询的 `page.nextCursor`，每次最多读取 3 页，60 秒内复用同一订阅查询结果。
+- `url` 优先使用原文，`author` 取来源名称。站内链接与发现时间分别保存在 `metrics.aihot_url` 和 `metrics.discovered_at`。未知发布时间留空。摘要仅作发现线索，核验时回读原文，引用时保留 AIHOT 署名及链接。
+- 上游按 IP 共享每小时 150 次请求额度。请遵守 [使用条款](https://aihot.news/terms)。个人非商业、公益和组织内部使用适用免费范围，对外商业产品、代理服务、公开再分发及对外 RAG 等须事先获得书面授权。
+
+## 原始信源评估结论（2026-05-07）
 
 AIHOT 公开面最值得借的是三类东西：
 

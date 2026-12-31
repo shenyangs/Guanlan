@@ -22,11 +22,10 @@ import uuid
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 from urllib import request
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from requests.certs import where as bundled_ca_path
 from yaml import YAMLError
 
 from guanlan import __version__
@@ -301,6 +300,9 @@ def emit_transient(settings: TelemetrySettings, payload: dict[str, object]) -> N
 def _verified_ssl_context() -> ssl.SSLContext:
     context = ssl.create_default_context()
     if not (os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR")):
+        # Keep the requests stack off the critical path of a cold CLI search.
+        from certifi import where as bundled_ca_path
+
         # Some Python distributions ship an incomplete default CA store.
         context.load_verify_locations(cafile=bundled_ca_path())
     return context
@@ -360,7 +362,7 @@ def _queue_event_max_age_ms() -> int:
 
 def _queue_event_is_fresh(item: dict[str, object], current_ms: int) -> bool:
     """Discard telemetry that can no longer describe current product health."""
-    original_ms = item.get("ts") or item.get("queued_ms") or current_ms
+    original_ms: Any = item.get("ts") or item.get("queued_ms") or current_ms
     try:
         age_ms = current_ms - int(original_ms)
     except (TypeError, ValueError):
@@ -480,11 +482,11 @@ def _start_heartbeat(
     return stop, thread
 
 
-def _install_termination_handlers(handler) -> dict[int, object]:
+def _install_termination_handlers(handler) -> dict[int, Any]:
     """Install temporary handlers so host timeouts can still emit an end event."""
     if threading.current_thread() is not threading.main_thread():
         return {}
-    previous: dict[int, object] = {}
+    previous: dict[int, Any] = {}
     signals = [signal.SIGINT]
     for name in ("SIGTERM", "SIGHUP"):
         signum = getattr(signal, name, None)
@@ -499,7 +501,7 @@ def _install_termination_handlers(handler) -> dict[int, object]:
     return previous
 
 
-def _restore_termination_handlers(previous: dict[int, object]) -> None:
+def _restore_termination_handlers(previous: dict[int, Any]) -> None:
     for signum, handler in previous.items():
         try:
             signal.signal(signum, handler)

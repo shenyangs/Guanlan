@@ -20,6 +20,12 @@ from guanlan.source_seeds import (
 from tests.support.webtools_helpers import _FakeResponse
 
 
+@pytest.fixture(autouse=True)
+def isolate_chinese_providers(monkeypatch):
+    """Legacy backend fixtures must not fall through to the live public web."""
+    monkeypatch.setattr("guanlan.web.china.search_public", lambda *args, **kwargs: [])
+
+
 def test_search_ranking_penalizes_non_chinese_drift_for_chinese_reputation_query():
     ranked = webtools.rank_results(
         [
@@ -92,6 +98,21 @@ def test_bing_cjk_drift_cooldown_lowers_auto_priority(monkeypatch):
     monkeypatch.setattr(webtools, "_BING_CJK_DRIFT_UNTIL", 9999999999.0)
 
     assert webtools.backend_order("auto", "china", query="固态电池量产时间表") == [
+        "toutiao",
+        "shenma",
+        "sogou_web",
+        "chinanews",
+        "sina_news",
+        "cctv_web",
+        "netease_web",
+        "zol_article",
+        "v2ex_search",
+        "news360",
+        "wenda360",
+        "quark",
+        "bili_web",
+        "yahoo_jp",
+        "so360",
         "baidu",
         "duckduckgo",
         "bing",
@@ -113,7 +134,7 @@ def test_search_web_resolves_cjk_ai_query_to_china_profile(monkeypatch):
     results = webtools.search_web("AI 相关内容", trace=True)
 
     assert requested and requested[0][0] == "baidu"
-    assert results[0]["trace"]["backend_order"] == ["baidu", "bing", "duckduckgo"]
+    assert results[0]["trace"]["backend_order"] == ["toutiao", "shenma", "sogou_web", "chinanews", "sina_news", "cctv_web", "netease_web", "csdn_web", "news360", "wenda360", "quark", "bili_web", "yahoo_jp", "so360", "baidu", "bing", "duckduckgo"]
     assert results[0]["trace"]["query_quality"]["profile"] == "china"
 
 
@@ -157,14 +178,14 @@ def test_search_web_trace_records_backend_fallback(monkeypatch):
     diagnostics = results[0]["trace"]["backend_diagnostics"]
     rendered = webtools.format_search_trace(results)
 
-    assert [item["status"] for item in diagnostics] == ["parser_miss", "blocked", "ok"]
+    assert [item["status"] for item in diagnostics] == ["no_results"] * 13 + ["parser_miss", "blocked", "ok"]
     assert results[0]["trace"]["backend_summary"]["fallback_used"] is True
     recovery = results[0]["trace"]["backend_recovery"]
     assert recovery["status"] == "degraded"
     assert recovery["auto_downgrade"] is True
     assert "duckduckgo" in recovery["active_backends"]
     assert any("--backend duckduckgo" in command for command in recovery["followup_commands"])
-    assert "backend_status: baidu=parser_miss, bing=blocked, duckduckgo=ok(1)" in rendered
+    assert "backend_status: toutiao=no_results, shenma=no_results, sogou_web=no_results, chinanews=no_results, sina_news=no_results, cctv_web=no_results, netease_web=no_results, news360=no_results, wenda360=no_results, quark=no_results, bili_web=no_results, yahoo_jp=no_results, so360=no_results, baidu=parser_miss, bing=blocked, duckduckgo=ok(1)" in rendered
     assert "backend_recovery: status=degraded" in rendered
     assert "backend_warning" in rendered
     assert "疑似触发验证/反爬" in rendered
@@ -195,8 +216,8 @@ def test_search_web_skips_later_backends_when_pool_is_full(monkeypatch):
     diagnostics = results[0]["trace"]["backend_diagnostics"]
 
     assert len(results) == DEFAULT_SEARCH_LIMIT
-    assert [item["status"] for item in diagnostics] == ["ok", "skipped", "skipped"]
-    assert "避免外层 Agent/MCP 调用超时" in diagnostics[1]["note"]
+    assert [item["status"] for item in diagnostics] == ["no_results"] * 13 + ["ok", "skipped", "skipped"]
+    assert "避免外层 Agent/MCP 调用超时" in diagnostics[-2]["note"]
 
 
 def test_search_recovery_plan_productizes_baidu_block(monkeypatch):
@@ -227,7 +248,7 @@ def test_search_recovery_plan_productizes_baidu_block(monkeypatch):
     assert any("不要自动重试" in item for item in recovery["guidance"])
     assert any("--backend bing" in command for command in recovery["followup_commands"])
     assert any("--scope gov" in command for command in recovery["followup_commands"])
-    assert "backend_status: baidu=blocked, bing=ok(1), duckduckgo=no_results_or_parser_miss" in rendered
+    assert "backend_status: govcn=no_results, toutiao=no_results, shenma=no_results, sogou_web=no_results, chinanews=no_results, sina_news=no_results, cctv_web=no_results, netease_web=no_results, news360=no_results, wenda360=no_results, quark=no_results, bili_web=no_results, yahoo_jp=no_results, so360=no_results, baidu=blocked, bing=ok(1), duckduckgo=no_results_or_parser_miss" in rendered
     assert "Baidu 当前被安全验证/反爬拦截" in rendered
 
 
@@ -335,11 +356,11 @@ def test_search_web_continues_after_low_relevance_bing_batch(monkeypatch):
     rendered = webtools.format_search_trace(results)
 
     assert results[0]["source"] == "duckduckgo"
-    assert [item["status"] for item in diagnostics] == ["blocked", "low_relevance", "ok"]
-    assert diagnostics[1]["quality_gate"]["reason"]
-    assert "support.microsoft.com" in diagnostics[1]["quality_gate"]["top_domain"]
-    assert diagnostics[1]["rejected_samples"][0]["domain"] == "support.microsoft.com"
-    assert "backend_status: baidu=blocked, bing=low_relevance(10), duckduckgo=ok(1)" in rendered
+    assert [item["status"] for item in diagnostics] == ["no_results"] * 13 + ["blocked", "low_relevance", "ok"]
+    assert diagnostics[-2]["quality_gate"]["reason"]
+    assert "support.microsoft.com" in diagnostics[-2]["quality_gate"]["top_domain"]
+    assert diagnostics[-2]["rejected_samples"][0]["domain"] == "support.microsoft.com"
+    assert "backend_status: toutiao=no_results, shenma=no_results, sogou_web=no_results, chinanews=no_results, sina_news=no_results, cctv_web=no_results, netease_web=no_results, news360=no_results, wenda360=no_results, quark=no_results, bili_web=no_results, yahoo_jp=no_results, so360=no_results, baidu=blocked, bing=low_relevance(10), duckduckgo=ok(1)" in rendered
     assert "相关性门控未通过" in rendered
     assert "rejected_sample:bing => Microsoft Support 1 (support.microsoft.com)" in rendered
 

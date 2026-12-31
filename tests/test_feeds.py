@@ -262,6 +262,8 @@ def test_fetch_ai_vertical_signals_uses_api_and_keeps_boundary(monkeypatch, tmp_
 
     items = feeds.fetch_ai_vertical_signals("WPS AI PPT Agent 办公选题", limit=3)
 
+    assert calls[0].startswith("https://aihot.news/api/v1/items?")
+    assert "limit=3" in calls[0]
     assert "category=ai-products" in calls[0]
     assert "mode=selected" in calls[0]
     assert items[0]["source_id"] == "ai-vertical"
@@ -293,6 +295,9 @@ def test_ai_vertical_signals_use_stale_cache_on_api_failure(monkeypatch, tmp_pat
         raise TimeoutError("timed out")
 
     monkeypatch.setattr(feeds, "_read_json", fail_json)
+    assert feeds.fetch_ai_vertical_signals("AI 行业动态", limit=1)[0]["feed_status"]["status"] == "fresh"
+    now = feeds.time.time()
+    monkeypatch.setattr(feeds.time, "time", lambda: now + 61)
     stale = feeds.fetch_ai_vertical_signals("AI 行业动态", limit=1)
 
     assert stale[0]["title"] == "Cached AI item"
@@ -423,7 +428,7 @@ def test_fetch_arxiv_normalizes_public_api_results(monkeypatch, tmp_path):
     <feed xmlns="http://www.w3.org/2005/Atom">
       <entry>
         <id>http://arxiv.org/abs/2605.05191v1</id>
-        <updated>2026-05-06T12:00:00Z</updated>
+        <updated>2026-06-06T12:00:00Z</updated>
         <published>2026-05-06T12:00:00Z</published>
         <title>LongSeeker: Elastic Context Orchestration</title>
         <summary> A paper about search agents. </summary>
@@ -447,6 +452,7 @@ def test_fetch_arxiv_normalizes_public_api_results(monkeypatch, tmp_path):
     assert items[0]["title"] == "LongSeeker: Elastic Context Orchestration"
     assert items[0]["url"] == "https://arxiv.org/abs/2605.05191"
     assert items[0]["author"] == "Alice, Bob"
+    assert items[0]["published_at"] == "2026-05-06T12:00:00Z"
     assert items[0]["evidence_role"] == "preprint_record"
     assert "preprint_not_peer_reviewed" in items[0]["risk_tags"]
 

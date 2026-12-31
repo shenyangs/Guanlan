@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import functools
 import hashlib
 import html
 import importlib
@@ -83,6 +84,7 @@ from guanlan.source_seeds import (
     dominant_vertical_preset,
     is_finance_lookup,
     is_live_sports_lookup,
+    public_service_seeds,
     wps_office_needs_open_web,
 )
 from guanlan.source_taxonomy import source_card_for_domain
@@ -124,7 +126,9 @@ _WEAK_READ_MARKERS = (
 )
 
 _SEARCH_BLOCK_MARKERS: dict[str, tuple[str, ...]] = {
+    "so360": ("<title>访问异常页面</title>", "请输入验证码"),
     "baidu": (
+        "<title>安全验证码",
         "百度安全验证",
         "请输入验证码",
         "wappass.baidu.com",
@@ -1182,6 +1186,12 @@ def backend_order(
         order = ["duckduckgo", "bing"]
     if _is_wechat_search_intent(site=site, query=query):
         order.append("wechat-sogou")
+    from guanlan.web.china import public_sources
+
+    if query and profile in {"china", "hybrid"}:
+        order = public_sources(query, site) + order
+        if "ddg_cn" in order and "duckduckgo" in order:
+            order.remove("duckduckgo")
     return anysearch_auto_backend_order(
         order,
         query=query,
@@ -1370,7 +1380,7 @@ def search_web(
     if time_constraint["enabled"]:
         query_strategy["time_constraint"] = time_constraint
     if query_shape.get("rejected"):
-        backend_diagnostics = [
+        early_diagnostics = [
             {
                 "backend": "query_guard",
                 "status": "rejected",
@@ -1446,7 +1456,7 @@ def search_web(
             query_shape=query_shape,
             quality=quality,
             quality_summary=quality_summary,
-            backend_diagnostics=backend_diagnostics,
+            backend_diagnostics=early_diagnostics,
             backend_summary={
                 "ok": [],
                 "parser_miss": [],
@@ -1497,6 +1507,9 @@ def search_web(
     query = _apply_recency_query(query, recency)
     fallback_open_query = _apply_recency_query(str(query_shape.get("fallback_open_query") or original_query), recency)
 
+    from guanlan.web import zh_policy
+
+    isolate_platforms = zh_policy.isolated()
     cache_meta = {
         "enabled": bool(cache_ttl and cache_ttl > 0 and use_cache),
         "status": "disabled",
@@ -1507,6 +1520,8 @@ def search_web(
         cache_key = _cache_key(
             "search",
             {
+                "routing_version": "zh-public-v6",
+                "exclude_tt_bili": isolate_platforms,
                 "query": original_query,
                 "effective_query": query,
                 "limit": max(limit, 1),
@@ -1530,21 +1545,51 @@ def search_web(
         )
         cached = _cache_get("search", cache_key, ttl=cache_ttl)
         if cached is not None:
-            results = [dict(item) for item in cached.get("results", [])]
-            for item in results:
+            cached_rows = [dict(item) for item in cached.get("results", [])]
+            for item in cached_rows:
                 item.setdefault("trace", {})
                 item["trace"]["cache"] = "hit"
                 item["trace"]["cache_key"] = cache_key
                 if not trace:
                     item.pop("score_parts", None)
-            return results[:limit]
+            return cached_rows[:limit]
         cache_meta["status"] = "miss"
 
     errors: list[str] = []
     results: list[SearchResult] = []
     quality_rejected_batches: list[tuple[str, list[SearchResult], dict[str, Any]]] = []
     order = backend_order(backend, profile, site=site, query=original_query, scope=effective_scope)
+    if site or recency["enabled"] or strict_scope or requested_scope:
+        order = [name for name in order if name not in {"zh_reference", "zh_handbooks", "zh_articles"}]
+    if isolate_platforms:
+        order = [name for name in order if name not in zh_policy.PLATFORMS]
     backend_diagnostics: list[dict[str, Any]] = []
+    from guanlan.web.china import (
+        enough_evidence,
+        filter_drift,
+        mobile_route,
+        note_failure,
+        paused_fallbacks,
+        prefetch,
+        search_queries,
+    )
+
+    so_query = (
+        _apply_recency_query(f"site:{site.strip()} {original_query}", recency) if site
+        else query if strict_scope
+        else _apply_recency_query(original_query, recency)
+    )
+    queries = search_queries(order, original_query, query, so_query)
+    pending: dict[str, Any] = {}
+    can_stop = (
+        backend == "auto" and mobile_route(order) and not strict_scope
+        and not recency["enabled"] and not requested_scope
+    )
+    use_zh_health = can_stop and not site and network_mode == "auto"
+    paused: set[str] = set()
+    zh_satisfied = False
+    zh_started = time.monotonic()
+    zh_budget_spent = False
     for name in order:
         attempt_started_at = time.monotonic()
         attempt: dict[str, Any] = {
@@ -1575,7 +1620,42 @@ def search_web(
             )
             backend_diagnostics.append(attempt)
             continue
-        if _usable_candidate_count(results, original_query, quality) >= max(limit, 1):
+        if can_stop and name not in pending and "shenma" in pending:
+            candidates = filter_drift(original_query, [
+                item for item in results if not site or _site_matches_constraint(_domain(item.url), site)
+            ])
+            final_wave = "yahoo_jp" in pending
+            zh_satisfied = enough_evidence(
+                original_query, candidates, limit, final=final_wave, scoped=bool(site)
+            )
+            if use_zh_health and final_wave and not zh_satisfied:
+                # A final network wave needs roughly half a second. Avoid starting
+                # one once the parallel search has consumed its share of the budget.
+                zh_budget_spent = time.monotonic() - zh_started >= (0.76 if candidates else 0.86)
+                # Probe again on an empty pool after an isolated failure. During a
+                # multi-engine outage give recently failed fallbacks a shorter rest.
+                paused = paused_fallbacks(empty=not candidates)
+            can_stop = not (final_wave or zh_satisfied)
+        if zh_budget_spent:
+            attempt.update(status="skipped", policy="zh_time_budget",
+                           note="中文网页并发检索已用完补搜时间，跳过后续慢速来源。")
+            backend_diagnostics.append(attempt)
+            continue
+        if name in paused:
+            attempt.update(status="skipped", policy="zh_source_cooldown",
+                           note="近期此来源不可达或要求验证，暂缓自动补搜。")
+            backend_diagnostics.append(attempt)
+            continue
+        if zh_satisfied:
+            attempt.update(status="skipped", note="中文候选匹配充分，跳过慢速补搜。")
+            backend_diagnostics.append(attempt)
+            continue
+        # Re-evaluate capacity only before a new request. Parallel batches already
+        # paid their network cost and always enter the same final ranking pass.
+        remaining = max(limit, 1)
+        if name not in pending:
+            remaining -= _usable_candidate_count(results, original_query, quality)
+        if name not in pending and remaining <= 0:
             attempt.update(
                 {
                     "status": "skipped",
@@ -1585,32 +1665,24 @@ def search_web(
             )
             backend_diagnostics.append(attempt)
             continue
+        if name not in pending and backend == "auto":
+            pending.update(prefetch(
+                order, queries, _search_backend_with_network, first=name, remaining=remaining,
+                limit=limit, network_mode=network_mode, profile=profile,
+                paused=paused,
+            ))
+        if name in pending:
+            # Timings for parallel requests are already collected inside the worker.
+            attempt_started_at = time.monotonic()
         try:
             batch: list[SearchResult]
             network_attempts: list[dict[str, Any]] = []
-            if name == "duckduckgo":
+            if name in pending:
+                attempt["parallel"] = True
+                batch, network_attempts = pending[name][0].result()
+            elif name in queries:
                 batch, network_attempts = _search_backend_with_network(
-                    name,
-                    query,
-                    limit=limit,
-                    network_mode=network_mode,
-                    profile=profile,
-                )
-            elif name == "bing":
-                batch, network_attempts = _search_backend_with_network(
-                    name,
-                    query,
-                    limit=limit,
-                    network_mode=network_mode,
-                    profile=profile,
-                )
-            elif name == "baidu":
-                batch, network_attempts = _search_backend_with_network(
-                    name,
-                    query,
-                    limit=limit,
-                    network_mode=network_mode,
-                    profile=profile,
+                    name, queries[name], limit=limit, network_mode=network_mode, profile=profile,
                 )
             elif name == "wechat-sogou":
                 if backend == "auto" and len(_dedupe_results(results)) >= limit:
@@ -1672,6 +1744,8 @@ def search_web(
                     attempt["note"] = (
                         "scoped query returned no results; retried the original query and kept scope-aware ranking."
                     )
+            if isolate_platforms:
+                batch = [row for row in batch if not zh_policy.excluded(row.url)]
             raw_result_count = len(batch)
             safety_filter = _filter_unsafe_search_results(batch)
             if safety_filter["dropped_count"]:
@@ -1688,7 +1762,7 @@ def search_web(
                 attempt["network_mode"] = _first_ok_network_mode(network_attempts)
             batch_quality = _assess_backend_batch_quality(original_query, batch, quality)
             attempt["quality_gate"] = batch_quality
-            if full_recovery_enabled and not batch and name == "bing" and _contains_cjk(original_query):
+            if full_recovery_enabled and not use_zh_health and not batch and name == "bing" and _contains_cjk(original_query):
                 recovered_batch, recovered_attempts, recovery_trace = _try_bing_generic_recovery(
                     original_query,
                     limit=limit,
@@ -1807,6 +1881,10 @@ def search_web(
             )
         finally:
             attempt["duration_ms"] = max(0, int((time.monotonic() - attempt_started_at) * 1000))
+            if name in pending:
+                attempt["duration_ms"] += pending[name][1]
+            if use_zh_health and "source_cooldown:" not in str(attempt.get("error", "")).lower():
+                note_failure(name, attempt["status"])
             backend_diagnostics.append(attempt)
 
     anysearch_fast_satisfied = _anysearch_auto_fallback_satisfied(
@@ -1820,9 +1898,12 @@ def search_web(
     if (
         full_recovery_enabled
         and not anysearch_fast_satisfied
+        and not zh_satisfied
+        and not zh_budget_spent
         and backend in {"auto", "duckduckgo"}
         and not site
         and effective_scope != "university"
+        and "ddg_cn" not in order
     ):
         _run_duckduckgo_recovery_pass(
             results,
@@ -1843,6 +1924,8 @@ def search_web(
     if (
         full_recovery_enabled
         and not anysearch_fast_satisfied
+        and not zh_satisfied
+        and not zh_budget_spent
         and backend in {"auto", "duckduckgo"}
         and not site
         and effective_scope != "university"
@@ -1880,7 +1963,7 @@ def search_web(
         limit=limit,
         backend=backend,
     )
-    if not site and not anysearch_fast_satisfied and backend in {"auto", "duckduckgo"}:
+    if not site and not zh_satisfied and not zh_budget_spent and not anysearch_fast_satisfied and backend in {"auto", "duckduckgo"}:
         _run_route_target_site_rescue_pass(
             results,
             diagnostics=backend_diagnostics,
@@ -1959,7 +2042,7 @@ def search_web(
         finally:
             backend_diagnostics.append(attempt)
 
-    if effective_scope == "university" and not site and backend in {"auto", "duckduckgo"}:
+    if not zh_satisfied and effective_scope == "university" and not site and backend in {"auto", "duckduckgo"}:
         inferred_domains = _infer_university_site_domains(results, original_query)
         for domain in inferred_domains[:1]:
             site_query = _apply_recency_query(f"site:{domain} {original_query}", recency)
@@ -2006,6 +2089,13 @@ def search_web(
             finally:
                 backend_diagnostics.append(attempt)
 
+    if isolate_platforms:
+        results = [r for r in results if not zh_policy.excluded(r.url)]
+    if strict_scope and scope_domains:
+        results = [
+            r for r in results
+            if any(_site_matches_constraint(_domain(r.url), domain) for domain in scope_domains)
+        ]
     site_filter: dict[str, Any] = {"enabled": False}
     if site:
         results, site_filter = _apply_site_hard_filter(results, site)
@@ -2024,7 +2114,12 @@ def search_web(
             }
         )
 
-    if not results and errors:
+    before_topic_filter = len(results)
+    if "so360" in order and not strict_scope:
+        results = filter_drift(original_query, results)
+    topic_filtered_count = before_topic_filter - len(results)
+
+    if not results and errors and not topic_filtered_count:
         fatal_errors = [
             error
             for error in errors
@@ -2033,8 +2128,10 @@ def search_web(
                 and (
                     error.startswith("wechat-sogou:")
                     or "captcha_or_verification" in error.lower()
+                    or "source_cooldown:" in error.lower()
                     or "百度安全验证" in error
                 )
+                or error.startswith("wenda360: source_maintenance:")
                 or "network_unreachable" in error
                 or "proxy_error" in error
                 or "network_changed" in error
@@ -2118,6 +2215,7 @@ def search_web(
                     else ""
                 ),
                 "backend_order": order,
+                "topic_filtered_count": topic_filtered_count,
                 "cache": cache_meta["status"],
                 "cache_key": cache_key,
                 "cluster_threshold": cluster_threshold,
@@ -2515,7 +2613,8 @@ def _append_direct_source_seed_results(
         "weather_disaster",
     }
     should_seed_with_results = (
-        is_live_sports_lookup(original_query, intents=intents, scopes=scopes)
+        bool(public_service_seeds(original_query))
+        or is_live_sports_lookup(original_query, intents=intents, scopes=scopes)
         or is_finance_lookup(original_query, intents=intents, scopes=scopes)
         or bool(seed_with_results_intents & set(intents + scopes))
     )
@@ -2535,6 +2634,10 @@ def _append_direct_source_seed_results(
         url = str(seed.get("url") or "")
         key = _canonical_url(url)
         if not url or key in existing:
+            if str(seed.get("seed_id") or "").startswith(("service:", "policy:vehicle_")):
+                for matched in results:
+                    if _canonical_url(matched.url) == key:
+                        matched.trace["seed_id"] = seed["seed_id"]
             continue
         existing.add(key)
         role = str(seed.get("evidence_role") or "open_web_context")
@@ -2825,7 +2928,9 @@ def _duckduckgo_recovery_blocked_by_health(diagnostics: list[dict[str, Any]]) ->
     for item in diagnostics:
         backend = str(item.get("backend") or "")
         status = str(item.get("status") or "")
-        if backend == "duckduckgo" and status in _NETWORK_PROBLEM_STATUSES:
+        if backend == "duckduckgo" and (
+            status in _NETWORK_PROBLEM_STATUSES or item.get("policy") == "zh_source_cooldown"
+        ):
             return True
     return False
 
@@ -3558,6 +3663,16 @@ def rank_results(
     _assign_topic_clusters(ranked, threshold=cluster_threshold)
     ranked = _order_topic_representatives_first(ranked)
     ranked = _defer_wps_official_entrypoints_for_external_queries(ranked, query=query, quality=quality)
+    # Independent citations must get the same preview checks even when the
+    # optional platform backends are disabled or otherwise unavailable.
+    if (
+        _contains_cjk(query)
+        and not preferred_scope
+        and {"shenma", "zh_articles", "zh_handbooks", "toutiao"}.intersection(backend_order)
+    ):
+        from guanlan.web.china import diversify_previews
+
+        ranked = diversify_previews(query, ranked)
     for idx, item in enumerate(ranked, start=1):
         item.rank = idx
     return ranked
@@ -3816,6 +3931,8 @@ def _zero_result_backend_note(backend: str) -> str:
 
 def _exception_backend_status(error: str) -> str:
     lowered = error.lower()
+    if lowered.startswith("source_maintenance:"):
+        return "source_maintenance"
     if "anysearch api error 402" in lowered or "quota_exhausted" in lowered:
         return "quota_exhausted"
     if "anysearch api error 401" in lowered or "invalid_api_key" in lowered:
@@ -3826,6 +3943,8 @@ def _exception_backend_status(error: str) -> str:
         return "network_unreachable"
     if "network_changed" in lowered:
         return "network_changed"
+    if "source_cooldown:" in lowered:
+        return "blocked"
     if "captcha" in lowered or "verification" in lowered or "安全验证" in error or "验证码" in error:
         return "blocked"
     return "error"
@@ -3833,6 +3952,12 @@ def _exception_backend_status(error: str) -> str:
 
 def _backend_error_note(backend: str, error: str) -> str:
     lowered = error.lower()
+    if backend == "wenda360" and lowered.startswith("source_maintenance:"):
+        if "cooldown" in lowered:
+            return "360问答连续返回服务升级页，暂缓访问 4 秒。"
+        return "360问答返回服务升级页，无法判断是否有匹配答案。"
+    if "source_cooldown:" in lowered:
+        return "上次返回验证页、空页面或请求受限，暂停访问该来源十分钟。"
     if backend == "anysearch" and ("quota_exhausted" in lowered or "api error 402" in lowered):
         return (
             "AnySearch 额度已耗尽或匿名免费额度触顶；如果响应包含自动注册 key，必须先请用户确认后再保存，"
@@ -3848,6 +3973,8 @@ def _backend_error_note(backend: str, error: str) -> str:
         return f"{backend} 当前网络路径不可达/超时；Guanlan 会尝试其他网络路径，仍失败时应报告为网络证据而非空结果。"
     if "network_changed" in lowered:
         return f"{backend} 多个网络路径状态不一致，可能刚切换代理或 DNS；建议立即用 --network direct/proxy 复测一次。"
+    if "source_cooldown:" in lowered:
+        return "blocked"
     if "captcha" in lowered or "verification" in lowered or "安全验证" in error or "验证码" in error:
         return f"{backend} 疑似触发验证/反爬；不要把它当作无相关资料，应改用其他后端或 scope 补搜。"
     if "timed out" in lowered or "timeout" in lowered:
@@ -3873,6 +4000,7 @@ def _backend_diagnostic_summary(diagnostics: list[dict[str, Any]]) -> dict[str, 
     pollution = _backend_pollution_diagnostics(diagnostics)
     problem_statuses = {
         "parser_miss",
+        "source_maintenance",
         "no_results",
         "no_results_or_parser_miss",
         _LOW_RELEVANCE_RESULT_STATUS,
@@ -3892,6 +4020,7 @@ def _backend_diagnostic_summary(diagnostics: list[dict[str, Any]]) -> dict[str, 
     return {
         "ok": ok,
         "parser_miss": parser_miss,
+        "source_maintenance": [item["backend"] for item in diagnostics if item.get("status") == "source_maintenance"],
         "zero_results": zero_results,
         "low_relevance": low_relevance,
         "unsafe_filtered": unsafe_filtered,
@@ -4193,11 +4322,23 @@ def _network_modes_for_backend(backend: str, requested: str, profile: str | None
     return _unique_keep_order(modes)
 
 
-def _open_url_with_network(req: urllib.request.Request, *, timeout: int, network_mode: str):
+def _open_url_with_network(req: urllib.request.Request, *, timeout: float, network_mode: str):
     mode = _normalize_network_mode(network_mode)
     context = _default_ssl_context()
+    from guanlan.web import zh_policy
+
+    if zh_policy.isolated() or getattr(req, "guanlan_no_redirect", False):
+        proxies = {} if mode == "direct" else None
+        if mode == "proxy":
+            proxy = _configured_proxy_url()
+            if not proxy:
+                raise RuntimeError("proxy_error: proxy mode requested but no proxy is configured")
+            proxies = {"http": proxy, "https": proxy}
+        return zh_policy.restricted_open(req, timeout=timeout, context=context, proxies=proxies)
     if mode == "direct":
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=context))
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}), zh_policy.https_handler(req, context)
+        )
         return opener.open(req, timeout=timeout)
     if mode == "proxy":
         proxy = _configured_proxy_url()
@@ -4205,12 +4346,16 @@ def _open_url_with_network(req: urllib.request.Request, *, timeout: int, network
             raise RuntimeError("proxy_error: proxy mode requested but no proxy is configured")
         opener = urllib.request.build_opener(
             urllib.request.ProxyHandler({"http": proxy, "https": proxy}),
-            urllib.request.HTTPSHandler(context=context),
+            zh_policy.https_handler(req, context),
         )
+        return opener.open(req, timeout=timeout)
+    if getattr(req, "guanlan_deadline", None) is not None:
+        opener = urllib.request.build_opener(zh_policy.https_handler(req, context))
         return opener.open(req, timeout=timeout)
     return _urlopen_with_context(req, timeout=timeout, context=context)
 
 
+@functools.lru_cache(maxsize=1)
 def _default_ssl_context() -> ssl.SSLContext:
     try:
         import certifi
@@ -4223,7 +4368,7 @@ def _default_ssl_context() -> ssl.SSLContext:
 def _urlopen_with_context(
     req: urllib.request.Request,
     *,
-    timeout: int,
+    timeout: float,
     context: ssl.SSLContext,
 ):
     try:
@@ -4264,6 +4409,8 @@ def _search_backend_with_network(
     network_mode: str,
     profile: str | None,
 ) -> tuple[list[SearchResult], list[dict[str, Any]]]:
+    from guanlan.web import zh_policy
+
     attempts: list[dict[str, Any]] = []
     non_network_errors: list[Exception] = []
     for mode in _network_modes_for_backend(backend, network_mode, profile=profile):
@@ -4278,6 +4425,8 @@ def _search_backend_with_network(
         started = time.time()
         try:
             batch = _call_search_backend_once(backend, query, limit=limit, network_mode=mode)
+            if zh_policy.isolated():
+                batch = [row for row in batch if not zh_policy.excluded(row.url)]
             attempt["status"] = "ok"
             attempt["result_count"] = len(batch)
             attempt["latency_ms"] = int((time.time() - started) * 1000)
@@ -4299,6 +4448,10 @@ def _search_backend_with_network(
             attempts.append(attempt)
             non_network_errors.append(exc)
             if attempt["status"] == "blocked":
+                from guanlan.web.zh_pages import PAGES
+
+                if backend in PAGES:
+                    break
                 continue
             break
     if non_network_errors:
@@ -4317,6 +4470,10 @@ def _call_search_backend_once(
     limit: int,
     network_mode: str,
 ) -> list[SearchResult]:
+    from guanlan.web.china import PUBLIC, search_public
+
+    if backend in PUBLIC:
+        return search_public(backend, query, limit=limit, network_mode=network_mode)
     fn = {
         "duckduckgo": _search_duckduckgo,
         "bing": _search_bing,
@@ -4380,7 +4537,9 @@ def _search_duckduckgo(
             "Accept": "text/html,application/xhtml+xml",
         },
     )
-    with _open_url_with_network(req, timeout=_DUCKDUCKGO_SEARCH_TIMEOUT, network_mode=network_mode) as resp:
+    from guanlan.web.china import fallback_timeout
+
+    with _open_url_with_network(req, timeout=fallback_timeout(_DUCKDUCKGO_SEARCH_TIMEOUT), network_mode=network_mode) as resp:
         page = resp.read().decode("utf-8", errors="replace")
     _raise_for_search_block(page, "duckduckgo")
 
@@ -4394,7 +4553,23 @@ def _search_bing(
     limit: int = DEFAULT_SEARCH_LIMIT,
     network_mode: str = "current",
 ) -> list[SearchResult]:
-    return _search_bing_html(query, limit=limit, network_mode=network_mode, regional=True)
+    results = _search_bing_html(query, limit=limit, network_mode=network_mode, regional=True)
+    from guanlan.web.china import compact_variant
+
+    variant = compact_variant(query, results)
+    if variant:
+        try:
+            extra = _search_bing_generic(variant, limit=limit, network_mode=network_mode)
+        except (OSError, RuntimeError, ValueError):
+            return results
+        from guanlan.web.china import coverage
+
+        strong = [r for r in extra if coverage(query, r.title, r.snippet)[1] >= 0.65]
+        for item in strong:
+            item.trace["query_variant"] = "split_cjk" if " " in variant else "compact_cjk"
+        if strong:
+            return _dedupe_results(strong + results)[:limit]
+    return results
 
 
 def _search_bing_generic(
@@ -4436,7 +4611,9 @@ def _search_bing_html(
             "Accept-Language": accept_language,
         },
     )
-    with _open_url_with_network(req, timeout=_SEARCH_TIMEOUT, network_mode=network_mode) as resp:
+    from guanlan.web.china import fallback_timeout
+
+    with _open_url_with_network(req, timeout=fallback_timeout(_SEARCH_TIMEOUT), network_mode=network_mode) as resp:
         page = resp.read().decode("utf-8", errors="replace")
     _raise_for_search_block(page, "bing")
 
@@ -7902,8 +8079,19 @@ def _dedupe_results(results: list[SearchResult]) -> list[SearchResult]:
             continue
         if key in seen:
             existing = seen[key]
-            if len(item.snippet) > len(existing.snippet):
+            # Local passages are already ordered by match. One book can
+            # contain many sections sharing a canonical URL. Its excerpt,
+            # section title and citation must travel together.
+            local_section = (
+                existing.trace.get("snippet_origin") == "local_fulltext"
+                or item.trace.get("snippet_origin") == "local_fulltext"
+            )
+            if not local_section and len(item.snippet) > len(existing.snippet):
                 existing.snippet = item.snippet
+                for field in ("snippet_origin", "body_chars"):
+                    existing.trace.pop(field, None)
+                    if field in item.trace:
+                        existing.trace[field] = item.trace[field]
             if item.source not in existing.source.split("+"):
                 existing.source = existing.source + "+" + item.source
             continue
@@ -8607,6 +8795,10 @@ def _score_result_parts(
         parts["ad_penalty"] = -0.8
     from guanlan.grounded_search import lexical_fit
 
+    if "so360" in backend_order or "govcn" in backend_order:
+        from guanlan.web.china import topical_bonus
+
+        parts["zh_topic_fit"] = topical_bonus(query, item)
     parts["lexical_coverage"] = lexical_fit(query, item.title, item.snippet, item.url)
     total = sum(parts.values())
     parts["total"] = round(max(total, 0.1), 3)
@@ -9660,6 +9852,7 @@ def _wechat_timestamp(raw: str) -> str:
 
 def _read_direct(url: str, extract: str = "article") -> str:
     from guanlan.url_policy import validate_public_response, validate_public_url
+    from guanlan.web.zh_evidence import unpack
     validate_public_url(url)
     req = urllib.request.Request(
         url,
@@ -9668,10 +9861,12 @@ def _read_direct(url: str, extract: str = "article") -> str:
             "Accept": "text/html,application/xhtml+xml,text/plain",
         },
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
+    with _urlopen_with_context(req, timeout=20, context=_default_ssl_context()) as resp:
         validate_public_response(url, resp)
         raw_bytes = resp.read()
         content_type = resp.headers.get("content-type", "")
+    if raw_bytes.startswith(b"\x1f\x8b"):
+        raw_bytes = unpack(raw_bytes, 24 * 1024 * 1024)
     raw = _decode_response_body(raw_bytes, content_type)
     if "text/plain" in content_type:
         return raw
@@ -9685,10 +9880,12 @@ def _read_direct(url: str, extract: str = "article") -> str:
 
 
 def _html_to_markdownish(raw: str, url: str = "") -> str:
+    from guanlan.web.zh_evidence import prefer_article
+
     title_match = re.search(r"<title[^>]*>(.*?)</title>", raw, re.S | re.I)
     title = _strip_tags(title_match.group(1)) if title_match else ""
     metadata = _extract_article_metadata(raw)
-    text = _extract_article_text(raw)
+    text = prefer_article(raw, _extract_article_text(raw))
     lines = []
     if title:
         lines.extend([f"Title: {title}", ""])

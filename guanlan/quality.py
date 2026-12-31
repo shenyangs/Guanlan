@@ -1299,6 +1299,9 @@ def _check_tool_registry_contract() -> list[dict[str, Any]]:
 def _check_release_gate_script_contract() -> list[dict[str, Any]]:
     root = Path(__file__).resolve().parents[1]
     script = root / "scripts" / "release_gate.sh"
+    if not (root / "pyproject.toml").exists():
+        # The installed wheel carries the exact build-time script as read-only data.
+        script = Path(__file__).resolve().parent / "data" / "release_gate.sh"
     text = script.read_text(encoding="utf-8") if script.exists() else ""
     required = [
         "pre_release_status.sh",

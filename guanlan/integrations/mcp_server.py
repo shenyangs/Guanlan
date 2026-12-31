@@ -92,7 +92,10 @@ MCP_TASK_TOOLS = frozenset({
 
 def _tool_definitions(profile: str = MCP_FULL_PROFILE) -> list[dict]:
     """Return MCP tool definitions as plain dictionaries for easy testing."""
+    from guanlan.explore.service import DESCRIPTIONS
+
     tools = _apply_registry_tool_definitions([
+        *({"name": f"guanlan_{name}"} for name in DESCRIPTIONS),
         {
             "name": "guanlan_status",
             "description": (
@@ -994,7 +997,11 @@ def _run_tool(name: str, arguments: dict | None = None):
 
 def _run_tool_inner(name: str, arguments: dict | None = None):
     """Run a Guanlan MCP tool and return text/dict/list output."""
+    from guanlan.explore.service import OUTPUT_FIELDS, execute
+
     args = arguments or {}
+    if name in OUTPUT_FIELDS:
+        return execute(name.removeprefix("guanlan_"), args)
     if name == "guanlan_status":
         return _doctor_report()
 
@@ -1244,8 +1251,12 @@ def _run_tool_inner(name: str, arguments: dict | None = None):
         from guanlan.web.read import read_url, read_url_with_trace
 
         request = normalize_read_request(args)
-        if str(args.get("format") or "raw") == "json":
+        if str(args.get("format") or "raw") == "json" or args.get("question"):
             packet = read_url_with_trace(**request)
+            if args.get("question"):
+                from guanlan.grounded_search import passages
+
+                packet["question_evidence"] = passages(packet, str(args["question"]))
             packet["agent_followup"] = build_agent_followup("guanlan_read", packet)
             return packet
         content = read_url(**request)

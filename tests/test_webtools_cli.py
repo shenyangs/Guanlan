@@ -31,6 +31,20 @@ def test_bing_cjk_drift_cooldown_persists_for_cli_processes(tmp_path, monkeypatc
     monkeypatch.setattr(webtools, "_BING_CJK_DRIFT_UNTIL", 0.0)
     assert webtools._bing_cjk_drift_active() is True
     assert webtools.backend_order("auto", "china", query="低空经济政策补贴") == [
+        "govcn",
+        "toutiao",
+        "shenma",
+        "sogou_web",
+        "chinanews",
+        "sina_news",
+        "cctv_web",
+        "netease_web",
+        "news360",
+        "wenda360",
+        "quark",
+        "bili_web",
+        "yahoo_jp",
+        "so360",
         "baidu",
         "duckduckgo",
         "bing",

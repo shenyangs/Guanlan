@@ -174,7 +174,7 @@ def test_latest_pypi_version_uses_highest_visible_surface(monkeypatch):
         raise AssertionError(url)
 
     monkeypatch.setenv("GUANLAN_UPDATE_CHECK", "1")
-    monkeypatch.setattr(update_check.requests, "get", fake_get)
+    monkeypatch.setattr("requests.get", fake_get)
 
     assert update_check.latest_pypi_json_version() == "0.5.13"
     assert update_check.latest_pypi_simple_version() == "0.5.43"

@@ -17,8 +17,6 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-import requests
-
 PYPI_JSON_URL = "https://pypi.org/pypi/guanlan/json"
 PYPI_SIMPLE_URL = "https://pypi.org/simple/guanlan/"
 DEFAULT_TIMEOUT_SECONDS = 1.2
@@ -69,6 +67,8 @@ def latest_pypi_json_version(timeout: float = DEFAULT_TIMEOUT_SECONDS) -> str | 
     if not update_checks_enabled():
         return None
     try:
+        import requests
+
         resp = requests.get(PYPI_JSON_URL, headers=_no_cache_headers(), timeout=timeout)
         if resp.status_code != 200:
             return None
@@ -84,6 +84,8 @@ def latest_pypi_simple_version(timeout: float = DEFAULT_TIMEOUT_SECONDS) -> str 
     if not update_checks_enabled():
         return None
     try:
+        import requests
+
         resp = requests.get(PYPI_SIMPLE_URL, headers=_no_cache_headers(), timeout=timeout)
         if resp.status_code != 200:
             return None

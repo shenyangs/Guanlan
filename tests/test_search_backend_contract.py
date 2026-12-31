@@ -34,6 +34,12 @@ def _good_rows(source: str = "duckduckgo") -> list[webtools.SearchResult]:
     ]
 
 
+@pytest.fixture(autouse=True)
+def isolate_chinese_providers(monkeypatch):
+    """Legacy backend fixtures must not fall through to the live public web."""
+    monkeypatch.setattr("guanlan.web.china.search_public", lambda *args, **kwargs: [])
+
+
 def test_backend_fixtures_guard_passes():
     report = run_backend_fixture_checks()
 

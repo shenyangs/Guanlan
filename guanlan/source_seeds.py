@@ -302,6 +302,67 @@ _WPS_EXTERNAL_INFORMATION_TERMS = (
 )
 
 
+def public_service_seeds(query: str) -> list[dict[str, Any]]:
+    """Specific official service pages supplement noisy general-purpose results."""
+    text = _norm(query)
+    seeds = []
+    if (
+        "备案" in text and _contains_any(text, ("异地就医", "异地医保", "医保异地"))
+        and not _contains_any(text, ("省内", "市内", "本地就医"))
+    ):
+        seeds.append(_seed(
+            "service:cross_province_care", "国家医保服务平台 APP 跨省异地就医备案操作指南（PDF）",
+            "https://www.nhsa.gov.cn/module/download/downfile.jsp?classid=0&filename=3f2b02a862cb4d0d8c0c02c979636763.pdf",
+            "国家医保局发布的跨省异地就医备案办理与进度查询指南，具体要求以参保地最新规定为准。",
+            scope="gov", source_type="官方服务", role="official_primary", trust=5,
+        ))
+    if (
+        _contains_any(text, ("12306", "铁路", "火车", "高铁", "动车"))
+        and "退票" in text and not _contains_any(text, ("机票", "航班", "演唱会", "电影票"))
+    ):
+        seeds.append(_seed(
+            "service:rail_refund", "中国铁路 12306 · 售票窗口退票及退票费",
+            "https://kyfw.12306.cn/otn/gonggao/windowRefund.html",
+            "火车票、高铁退票办理及手续费核对入口，具体条件以铁路原文为准。",
+            scope="", source_type="官方服务", role="official_primary", trust=5,
+        ))
+    if (
+        "故宫" in text and _contains_any(text, ("开放", "闭馆", "参观", "门票", "预约", "交通"))
+        and not _contains_any(text, ("沈阳", "台北", "臺北", "香港", "南京"))
+    ):
+        seeds.append(_seed(
+            "service:dpm_visit", "故宫博物院 · 导览与开放时间",
+            "https://www.dpm.org.cn/Visit.html",
+            "北京故宫博物院开放时间、参观须知、门票与交通路线。",
+            scope="", source_type="官方服务", role="official_primary", trust=5,
+        ))
+    if _contains_any(text, ("新能源车", "新能源汽车", "电动汽车")) and "购置税" in text:
+        seeds.append(_seed(
+            "policy:vehicle_purchase_tax", "关于延续和优化新能源汽车车辆购置税减免政策的公告",
+            "https://www.gov.cn/zhengce/zhengceku/202306/content_6887734.htm",
+            "2023-06-19 财政部、税务总局、工业和信息化部公告，核对适用车型、购置日期和减免期限。",
+            scope="gov", source_type="政府/部委", role="official_primary", trust=5,
+        ))
+    return seeds
+
+
+def _directory_fits_question(text: str, seed_id: str) -> bool:
+    """A broad router tag alone is insufficient for a directory in a how-to answer."""
+    if not re.search(r"怎么|如何|怎样|能否|可否|适合|哪(?:里|个|些|儿)|为什么|[吗么][？?]?$", text):
+        return True
+    if seed_id.startswith("policy:govcn_") or seed_id in {"policy:people", "policy:xinhuanet"}:
+        return bool(re.search(r"政策|政务|政府|通知|公告|法规|规定|意见|办法|申报|指南|办理|标准|文件|补贴|国务院", text))
+    if seed_id.startswith("finance:"):
+        return is_finance_lookup(text) or bool(
+            re.search(r"证券|交易所|上市|财经|金融|大盘|持仓|分红|股市|股票|港股|美股|a股|债券|期货|投资者", text)
+        )
+    if seed_id.startswith("ent:"):
+        return bool(re.search(r"票房|豆瓣|评分|电影|综艺|剧集|上映|影评|排行|热度|发行|上线|平台|动画|番剧|动漫|漫画|游戏名", text))
+    if seed_id.startswith("weather:"):
+        return bool(re.search(r"天气(?!温)|台风|地震|气象|预警|预报|灾害|寒潮|暴雨|暴雪|weather|typhoon|earthquake", text))
+    return True
+
+
 def direct_source_seeds(
     query: str,
     *,
@@ -314,7 +375,7 @@ def direct_source_seeds(
     intent_set = {str(item) for item in intents or [] if str(item)}
     scope_set = {str(item) for item in scopes or [] if str(item)}
     finance_like = is_finance_lookup(query, intents=intents, scopes=scopes)
-    seeds: list[dict[str, Any]] = []
+    seeds: list[dict[str, Any]] = public_service_seeds(query)
 
     if is_live_sports_lookup(query, intents=intents, scopes=scopes):
         seeds.extend(_sports_seeds(query))
@@ -356,7 +417,8 @@ def direct_source_seeds(
         seeds.extend(_academic_seeds(query))
     if _matches_vertical(intent_set, scope_set, "test_prep") or _contains_any(text, ("雅思", "托福", "gre", "ielts", "toefl", "考试", "题库")):
         seeds.extend(_test_prep_seeds(query))
-    return _dedupe_seeds(seeds)[: max(limit, 0)]
+    relevant = [seed for seed in seeds if _directory_fits_question(text, str(seed.get("seed_id") or ""))]
+    return _dedupe_seeds(relevant)[: max(limit, 0)]
 
 
 def direct_source_read_commands(

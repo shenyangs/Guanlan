@@ -133,7 +133,7 @@ SEARCH_ENGINE_ENTRYPOINTS: tuple[SearchEngineEntrypoint, ...] = (
         region="cn",
         url_template="https://so.toutiao.com/search?keyword={query}",
         status="experimental",
-        integration="catalog_only",
+        integration="guanlan_native_backend",
         evidence_role="content_platform_signal",
         best_for="内容平台、社会热点、娱乐、品牌传播和用户注意力线索。",
         caveat="平台内容推荐和标题党偏差明显；只能做线索，不作事实主证据。",

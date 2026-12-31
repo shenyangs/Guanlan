@@ -231,7 +231,7 @@ guanlan version
 guanlan doctor
 ```
 
-看到 `观澜 / Guanlan v0.10.20`，并且 `doctor` 通过基础自检，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.11.0`，并且 `doctor` 通过基础自检，就说明基础部署成功。
 
 如果 Homebrew 装出来的版本低于这里标注的版本，通常是 tap 或本地缓存滞后。先运行：
 
@@ -467,8 +467,8 @@ guanlan quality actions --channel github --channel bilibili --strict
 | `guanlan search "关键词" --source-chart` | 追加 ASCII 来源/域名分布图，快速判断信息面是否偏斜。 |
 | `guanlan search "OpenAI API release notes" --backend anysearch --limit 80 --trace` | 显式调用 AnySearch 外部搜索后端；无 key 时走匿名免费额度，有 key 时走用户自己的额度。 |
 | `guanlan configure anysearch-key <key>` | 保存用户明确提供的 AnySearch API key；不要读取浏览器 Cookie 或控制台页面来自动获取。 |
-| `guanlan configure anysearch-auto fallback` | 默认策略；AnySearch 在英文、技术、学术、金融、安全等强适配任务里作为匿名兜底后端。 |
-| `guanlan configure anysearch-auto off` | 关闭 AnySearch 自动路由，仅保留显式 `--backend anysearch`。 |
+| `guanlan configure anysearch-auto fallback` | 可选，允许适配任务在需要时使用该外部后端。 |
+| `guanlan configure anysearch-auto off` | 新安装默认值，关闭自动调用。 |
 | `guanlan search "关键词" --backend plugin:my_company_api` | 显式调用本地自定义只读搜索 backend。 |
 | `guanlan search "关键词" --scope party_central` | 在党央媒与中央重点媒体白名单内搜索。 |
 | `guanlan search "关键词" --scope ecommerce` | 在电商/零售垂类媒体白名单内搜索。 |
@@ -1280,3 +1280,43 @@ Preset 会自动选择多组 scope 和平台定向站点。例如 `policy` 会�
 本项目在设计和工程上参考了若干开源项目，来源集中记录在 [docs/SOURCE_ATTRIBUTION.md](SOURCE_ATTRIBUTION.md)。除来源说明外，项目文档和产品表达以观澜自身定位为准。
 
 如在项目中复用本项目思路或代码，欢迎在文档中注明来源并附仓库链接。
+
+## 七项公开检索与原文核对
+
+本地读取随 jieba 安装的词频表，按来源使用短关键词或完整问句，再依据原始问题核对多项条件。数字和单位按常用量纲比对，复杂否定、别名、冷门行话和跨句条件仍可能误判。部分动态页面可从页面内自带的结构化文本恢复正文，要求登录、付费或只能通过交互加载的内容可能只有摘要或标题。不要把结果页摘录当作已查阅的正文。
+
+基础包包含中文检索所需依赖，无需用户提供搜索密钥、登录账号或订阅。普通中文问题可并行查询头条桌面搜索、新浪、央视网、网易、神马、360 资讯与问答。术语、技巧及经验类问题还可查询科普中国图文、豆瓣日记和 CSDN。找书时可补查豆瓣图书，问概念时可补查中文维基全文索引。政策问题可查中国政府网。匹配不足时再查其他公开搜索、百科及视频等来源。指定站点时跳过不支持域名条件的垂直来源。公开搜索会把查询词发送到对应网站，网站限流、验证、网络状况和页面变更都会影响结果。遇到限流或验证时会暂停相应来源，不处理验证码。
+
+中文检索按需使用 SoV2EX 社区帖、中关村在线文章、MBA 智库百科和豆瓣影音索引。查近况时还可匹配中新网、机核、IT之家、少数派和奇客的原生 RSS。AI 近况可用 AIHOT 汇总，摘要需回到原文核对。上述公开入口无需配置 API 密钥，可能限流或暂停。[AIHOT 使用条款](https://aihot.news/terms)对商业使用、对外提供服务和再分发有限制。
+
+在进程环境中设置 `GUANLAN_WEB_DISABLE_TT_BILI=1` 可让中文网页搜索跳过头条、B 站并过滤已知的相关域名。开关隔离搜索缓存，不控制单独调用的阅读、视频和订阅命令，也无法识别其他网站未标明来源的转载。
+
+中文检索使用随包安装的本地词典拆分长问题，保留未知词和中英文组合。部分来源会收到简短的主题词，排序时再根据原问题检查数值、单位、否定和对比条件。词典不覆盖所有圈内用法。网页补读可从公开 HTML 及页面内嵌的文章数据中选取原文，无法访问的页面可能只有搜索摘要。安装包还附带 2023 年 11 月的中文维基百科摘录索引，可查阅基础概念和同一条目下的独立段落，新闻、办理和价格等问题优先使用在线来源。[索引来源与许可](SOURCE_ATTRIBUTION.md)。可查阅[关闭双平台的独立实测](reports/zh-circles-0.10.44b.md)了解实际覆盖。
+
+随包附带 3,099 条中文实操手册、教程片段、译编问答和原创实操笔记，覆盖部分烹饪、羽毛球、乐器、亲子、园艺、三维制作和命令行问题。使用 Python 自带 SQLite 的 FTS5 检索标题、正文和由原文离线派生的问法。问法只用于找回候选，展示的操作片段来自原文，结果标记为 `zh_handbooks` 和 `local_fulltext`。本地查询不需要下载资料、配置密钥或启动服务。缺少 FTS5 的精简 Python 环境会跳过手册，其他来源继续执行。结果可能省略前置步骤和配图，打开原文可看完整上下文。[手册来源、处理和许可](MANUALS_ATTRIBUTION.md)，[译编问答逐条署名](STACK_ATTRIBUTION.md)。
+
+另一条路径 `zh_articles` 在本机用专业网站的文章标题、小标题和部分正文词项索引选择候选，再从原站取回公开页面核对内容。只有读取到页面正文后才显示这部分摘要。原站可能改版、超时或限制访问。检索期间可从相同网站的公开目录和文章发现新链接，更新本机的有限目录，无需单独开启后台服务。参见[中文专业文章索引](zh-article-index.md)。
+
+部分养护、垂钓、滑雪、露营、骑行问题还会匹配公开标签或问答列表。在本机筛选单页结果，栏目可能未覆盖旧文章。多肉联萌和钓鱼人网可在剩余预算内补读文章。钓鱼人网按本机缓存目录记录请求时间，遵守每分钟 30 次、每天 300 次的公开限制。8264 户外仅取栏目页已有的回答短摘录，不翻页、不跟进详情、不分发站点全文。
+
+排序时保留行政区、出发地、目的地、方向、线路号和时间等条件。在普通文字检索中优先选择有内容的网页。出行和本地服务可补查 360 移动搜索等渠道。问题能与站名对上时，可用高德公开地铁图推算换乘或列出沿线站点。线路图不提供实时运营、票价或首末班保证。部分城际查询可返回携程长途汽车和 Trip.com 铁路网页里的班次示例，请在出行前向运营方核对日期与余票。
+
+在当前网络模式下，一部分来源可在时间预算内各回读至多一篇文章。只尝试指定站点的 HTTPS 文章地址，拒绝重定向。解析公开正文、结构化数据和与本页标题对应的内嵌 JSON，不执行网站脚本。完全依赖浏览器运行后另行加载的页面可能只有简介或标题。
+
+在 `search --trace --json` 的结果中查看 `trace.snippet_origin`。网页原文标记为 `page_body`，页面简介为 `page_description`，搜索片段为 `search_excerpt`，问答节选为 `answer_excerpt`，视频简介为 `video_description`，仅标题为 `title_only`。地铁图推算为 `route_derived`，网页班次为 `schedule_table`。摘要供选页使用，具体事实、有效日期与适用地区仍需回查原文。
+
+无需注册、配置 API 密钥或购买额度。使用公开搜索需要联网，查询词会发给所用的搜索站。可用 `--trace` 查看各路耗时和跳过原因，`--site` 只保留指定域及其子域。搜索摘要用于筛选线索，具体事实和时效请核对原文。
+
+```bash
+guanlan search "国务院 关于深入实施 人工智能+ 行动的意见" --site gov.cn --trace --json
+guanlan open "https://www.gov.cn/zhengce/content/202508/content_7037861.htm" --json
+guanlan find REF "2035年" --json
+guanlan click REF 7 --json
+guanlan images "西湖" --json
+guanlan literature "Attention Is All You Need" --full-text "4000" --json
+guanlan screenshot PDF_REF --page 7 --output page-7.png
+```
+
+用 `open` 返回的 `ref_id` 替换 `REF`，按本次 `links` 选择链接编号。用 `full_text.ref_id` 或另一次 `open` 返回的 PDF 引用替换 `PDF_REF`。行号、链接编号和页码从 1 开始。`find` 搜索整份已提取文本，`open --lineno` 从指定行续读。`images --url REF` 提取原网页图片，使用前请核对原站许可。
+
+快照限本机当前用户，有效期最长 24 小时，超出缓存容量时较早记录会被淘汰。`--full-text` 只在返回的至多三份公开 PDF 内核查短语。无文本层的扫描件仍可截图。遇到登录、验证码、限流或全文不可用时，请查看来源状态。网页入口、搜索摘要和题录只用于定位，引用前用 `read URL --question "问题" --format json` 或对照原文页核实。

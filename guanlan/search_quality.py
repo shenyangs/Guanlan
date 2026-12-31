@@ -337,6 +337,36 @@ def assess_backend_batch_quality(
     ):
         reasons.append("low_value_domain_pollution")
 
+    # Literal overlap can be zero when both "entities" are whole clauses.
+    # Require a subject AND a separate concept on a single visible card. Never
+    # suppress a policy, topic, pollution or domain rejection this way.
+    if reasons and set(reasons) <= {
+        "requested_entities_missing", "cjk_compound_terms_missing",
+        "query_terms_missing", "cjk_multi_entity_sparse_coverage", "single_domain_zero_query_overlap",
+    } and not missing_required_groups:
+        from guanlan.web.zh_intent import analyze
+
+        matched_clause = (plan := analyze(query)) and any(
+            plan.evidence(r.title, r.snippet) for r in batch
+        )
+        if not matched_clause and any(getattr(r, "source", "") == "zh_articles" for r in batch):
+            from guanlan.web.zh_articles import named_record
+
+            matched_clause = any(
+                named_record(query, r) for r in batch if getattr(r, "source", "") == "zh_articles"
+            )
+        if matched_clause:
+            return {
+                "usable": True, "reason": "clause_match",
+                "note": "整句匹配不足，单条候选同时命中对象和独立的条件词。",
+                "term_coverage": round(term_coverage, 3), "entity_coverage": round(entity_coverage, 3),
+                "group_coverage": round(group_coverage, 3),
+                "top_domain": top_domain, "top_domain_ratio": round(top_domain_ratio, 3),
+                "matched_terms": sorted(matched_terms), "matched_entities": sorted(matched_entities),
+                "matched_groups": sorted(matched_groups), "missing_required_groups": [],
+                "quality_intent": quality.get("intent", "general"), "pollution": pollution,
+                "suppressed_reasons": reasons,
+            }
     if reasons:
         hard_reasons = [reason for reason in reasons if reason.startswith("known_low_value_domain")]
         if official_salvage["salvaged_count"] and not hard_reasons:
@@ -406,6 +436,18 @@ def query_relevance_terms(query: str) -> list[str]:
             continue
         terms.extend(expand_relevance_term(term))
     terms.extend(semantic_alias_terms(query))
+    # Preserve original entities, but allow independently matching the location and
+    # service when a whole clause was tokenized as an indivisible Chinese noun.
+    if len(query) <= 120 and contains_cjk(query) and not re.search(r"[:\x22]", query):
+        from guanlan.web.zh_local import analyze, keywords
+
+        if (local := analyze(query)) and local.regions:
+            terms.extend(
+                (part[:-1] if part.endswith("市") and part[:-1] in local.regions else part.lower())
+                for part in keywords(query, local).split()
+                if 2 <= len(part) <= 12 and part not in QUERY_TOKEN_STOPWORDS
+                and part not in {"怎么", "查询", "需要", "办理", "申请", "时间", "路线", "预约"}
+            )
     return unique_keep_order(terms)
 
 
@@ -588,6 +630,12 @@ def filter_unsafe_search_results(batch: list[SearchResultLike]) -> dict[str, Any
     }
 
 
+def _requested_definition(query: str, title: str, snippet: str) -> bool:
+    from guanlan.web.zh_focus import requested_definition
+
+    return requested_definition(query, title, snippet)
+
+
 def backend_pollution_summary(query: str, batch: list[SearchResultLike]) -> dict[str, Any]:
     """Detect low-value Q&A/SEO pollution without treating it as final truth."""
     if not batch:
@@ -611,7 +659,10 @@ def backend_pollution_summary(query: str, batch: list[SearchResultLike]) -> dict
             critical_count += 1
         if any(term.lower() in text for term in SEO_TITLE_TERMS):
             reasons.append("seo_or_service_phone_title")
-        if domain in DICTIONARY_DRIFT_DOMAINS or any(term.lower() in text for term in DICTIONARY_DRIFT_TERMS):
+        if domain in DICTIONARY_DRIFT_DOMAINS or (
+            any(term.lower() in text for term in DICTIONARY_DRIFT_TERMS)
+            and not _requested_definition(query, title, getattr(item, "snippet", "") or "")
+        ):
             dictionary_title = any(term in title_compact for term in ("解释", "意思", "拼音", "笔顺", "汉字", "读音"))
             if len(collapse_ws(query)) >= 4 and (len(title_compact) <= 3 or dictionary_title):
                 reasons.append("dictionary_definition_drift")

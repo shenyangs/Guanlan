@@ -3,8 +3,6 @@
 import json
 import sys
 
-from guanlan.project_releases import format_diff, project_diff, project_info, search_projects
-
 
 def add_project_parser(sub):
     parser = sub.add_parser("project", help="查询 GitHub 公开仓库和对比发布说明")
@@ -25,6 +23,8 @@ def add_project_parser(sub):
 
 
 def run_project(args):
+    from guanlan.project_releases import format_diff, project_diff, project_info, search_projects
+
     try:
         if args.project_command == "diff":
             data = project_diff(

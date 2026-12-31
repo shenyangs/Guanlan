@@ -16,7 +16,7 @@ def test_search_entrypoints_catalog_internalizes_skill_without_runtime_claims():
     assert rows["baidu-web"]["integration"] == "guanlan_native_backend"
     assert rows["bing-cn"]["integration"] == "guanlan_native_backend"
     assert rows["duckduckgo-html"]["integration"] == "guanlan_native_backend"
-    assert rows["toutiao-search"]["integration"] == "catalog_only"
+    assert rows["toutiao-search"]["integration"] == "guanlan_native_backend"
     assert rows["jisilu-search"]["status"] == "experimental"
     assert "not_investment_advice" in rows["jisilu-search"]["risk_tags"]
     assert rows["wolframalpha"]["evidence_role"] == "computational_knowledge_reference"

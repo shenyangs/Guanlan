@@ -11,6 +11,12 @@ from guanlan.tool_registry import (
 )
 
 EXPECTED_V1_TOOL_SURFACE = {
+    "guanlan_open": "experimental",
+    "guanlan_find": "experimental",
+    "guanlan_click": "experimental",
+    "guanlan_images": "experimental",
+    "guanlan_literature": "experimental",
+    "guanlan_screenshot": "experimental",
     "guanlan_status": "stable",
     "guanlan_capabilities": "stable",
     "guanlan_agent": "stable",
@@ -50,10 +56,10 @@ def test_v1_tool_surface_contract_has_expected_counts_and_policy():
     contract = v1_tool_surface_contract()
 
     assert contract["schema_version"] == V1_TOOL_SURFACE_SCHEMA_VERSION
-    assert contract["tool_count"] == 25
+    assert contract["tool_count"] == 31
     assert contract["stable_count"] == 19
     assert contract["guarded_count"] == 2
-    assert contract["experimental_count"] == 4
+    assert contract["experimental_count"] == 10
 
     tools = {tool["name"]: tool for tool in contract["tools"]}
     for name, stability in EXPECTED_V1_TOOL_SURFACE.items():

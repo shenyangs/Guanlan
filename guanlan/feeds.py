@@ -59,7 +59,8 @@ AISHORT_WECHAT_RSS_URL = "https://rss.aishort.top/?type=wasi"
 WECHAT_ACCOUNT_URL = "https://wechat2rss.xlab.app/feed/1a5aec98e71c707c8ca092bc2c255b9d4bac477d.xml"
 _WECHAT_MAX_BYTES = 4 * 1024 * 1024
 ARXIV_API_URL = "https://export.arxiv.org/api/query"
-AI_VERTICAL_ITEMS_URL = "https://aihot.virxact.com/api/public/items"
+AI_VERTICAL_ITEMS_URL = "https://aihot.news/api/v1/items"
+_AIHOT_MAX_BYTES = 4 * 1024 * 1024
 AI_OFFICIAL_FEEDS: tuple[dict[str, Any], ...] = (
     {
         "title": "OpenAI News",
@@ -177,7 +178,8 @@ AI_VERTICAL_CATEGORY_ALIASES = {
     "tip": "tip",
     "tips": "tip",
     "技巧": "tip",
-    "观点": "tip",
+    "观点": "opinion",
+    "opinion": "opinion",
 }
 DEFAULT_FEED_WATCHLIST_PATH = Path.home() / ".guanlan" / "feeds-watchlist.json"
 
@@ -349,34 +351,36 @@ def _read_bytes(url: str, timeout: int = _TIMEOUT) -> bytes:
             "Accept": "application/rss+xml,application/atom+xml,application/xml,text/xml,*/*",
         },
     )
-    if url not in {AISHORT_WECHAT_RSS_URL, WECHAT_ACCOUNT_URL}:
-        return read_url_bytes(req, timeout=timeout)
+    if url in {AISHORT_WECHAT_RSS_URL, WECHAT_ACCOUNT_URL}:
+        return _read_compressed(req, timeout, _WECHAT_MAX_BYTES, "WeChat RSS")
+    if url.startswith("https://aihot.news/"):
+        return _read_compressed(req, timeout, _AIHOT_MAX_BYTES, "AIHOT RSS")
+    return read_url_bytes(req, timeout=timeout)
 
+
+def _read_compressed(req: urllib.request.Request, timeout: float, cap: int, label: str) -> bytes:
+    """Limit both the transfer and the expanded body, even behind decompressing proxies."""
     req.add_header("Accept-Encoding", "gzip")
-    raw = read_url_bytes(req, timeout=timeout, max_bytes=_WECHAT_MAX_BYTES + 1)
-    if len(raw) > _WECHAT_MAX_BYTES:
-        raise ValueError("WeChat RSS transfer too large")
+    raw = read_url_bytes(req, timeout=timeout, max_bytes=cap + 1)
+    if len(raw) > cap:
+        raise ValueError(f"{label} transfer too large")
     if raw.startswith(b"\x1f\x8b"):
         with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
-            raw = stream.read(_WECHAT_MAX_BYTES + 1)
-        if len(raw) > _WECHAT_MAX_BYTES:
-            raise ValueError("WeChat RSS content too large")
+            raw = stream.read(cap + 1)
+        if len(raw) > cap:
+            raise ValueError(f"{label} content too large")
     return raw
 
 
-def _read_json(url: str, timeout: int = _TIMEOUT, headers: dict[str, str] | None = None) -> dict[str, Any]:
+def _read_json(url: str, timeout: float = _TIMEOUT, headers: dict[str, str] | None = None) -> dict[str, Any]:
     req_headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 "
-            f"guanlan/{__version__} ai-vertical-source"
-        ),
+        "User-Agent": f"guanlan/{__version__} aihot-api/2.0.0",
         "Accept": "application/json",
     }
     if headers:
         req_headers.update(headers)
     req = urllib.request.Request(url, headers=req_headers)
-    raw = read_url_bytes(req, timeout=timeout).decode("utf-8", errors="replace")
+    raw = _read_compressed(req, timeout, _AIHOT_MAX_BYTES, "AIHOT API")
     data = json.loads(raw)
     return data if isinstance(data, dict) else {}
 
@@ -653,7 +657,9 @@ def infer_ai_vertical_category(query: str = "", category: str | None = None) -> 
         return "ai-products"
     if any(term in compact for term in ("论文", "paper", "arxiv", "研究", "benchmark", "评测")):
         return "paper"
-    if any(term in compact for term in ("技巧", "观点", "实践", "经验", "教程", "方法")):
+    if "观点" in compact:
+        return "opinion"
+    if any(term in compact for term in ("技巧", "实践", "经验", "教程", "方法")):
         return "tip"
     if any(term in compact for term in ("行业", "融资", "公司", "商业化", "监管", "市场")):
         return "industry"
@@ -668,33 +674,59 @@ def build_ai_vertical_items_url(
     since: str | None = None,
     take: int = DEFAULT_FEEDS_LIMIT,
     cursor: str | None = None,
+    window: str = "7d",
 ) -> str:
-    """Build the read-only AI vertical source URL used internally by routing."""
+    """Build a v1 query. Only v1 cursors from this exact query are valid."""
+    if since in {"1d", "24h", "7d"}:
+        window = since
+    window = "24h" if window in {"1d", "24h"} else "7d"
     clean_mode = "all" if (mode or "").strip().lower() == "all" else "selected"
-    params: dict[str, str] = {"mode": clean_mode, "take": str(max(1, min(int(take), 100)))}
+    params: dict[str, str] = {"mode": clean_mode, "window": window, "limit": str(max(1, min(int(take), 100)))}
     clean_category = infer_ai_vertical_category(category=category)
     if clean_category:
         params["category"] = clean_category
     clean_keyword = (keyword or "").strip()
     if len(clean_keyword) >= 2:
         params["q"] = clean_keyword[:200]
-    if since:
-        params["since"] = since
+    if since and since not in {"1d", "24h", "7d"}:
+        params["by"] = "published"
     if cursor:
         params["cursor"] = cursor
     return AI_VERTICAL_ITEMS_URL + "?" + urllib.parse.urlencode(params)
 
 
 def _normalize_ai_vertical_items(data: dict[str, Any], *, source_url: str, limit: int) -> list[dict[str, Any]]:
-    rows = data.get("items") if isinstance(data.get("items"), list) else []
+    rows = data.get("items")
+    if not isinstance(rows, list):
+        raise ValueError("Invalid AIHOT items response")
     items: list[dict[str, Any]] = []
-    for row in rows[: max(limit, 1)]:
+    for row in rows:
+        if len(items) >= max(1, limit):
+            break
         if not isinstance(row, dict):
             continue
-        url = _clean_text(row.get("url"))
-        title = _clean_text(row.get("title") or row.get("title_en") or url)
-        if not title and not url:
+        links = row.get("links")
+        if not isinstance(links, dict):
+            links = {}
+        source = row.get("source")
+        author = source.get("name") if isinstance(source, dict) else source
+        permalink = _clean_text(links.get("aihot") or row.get("permalink"))
+        original = _clean_text(links.get("original") or row.get("url"))
+        url = next(
+            (link for link in (original, permalink)
+             if link.startswith(("https://", "http://")) and _domain_from_url(link)),
+            "",
+        )
+        if not url:
             continue
+        title = _clean_text(row.get("title") or row.get("originalTitle") or row.get("title_en"))
+        metrics = {}
+        if row.get("id"):
+            metrics["item_id"] = _clean_text(row["id"])
+        if permalink.startswith("https://aihot.news/"):
+            metrics["aihot_url"] = permalink
+        if row.get("discoveredAt"):
+            metrics["discovered_at"] = _clean_text(row["discoveredAt"])
         source_card = _source_card_for_feed(url, "ai-vertical")
         category = _clean_text(row.get("category")) or "ai"
         item = FeedItem(
@@ -705,10 +737,10 @@ def _normalize_ai_vertical_items(data: dict[str, Any], *, source_url: str, limit
             category=category,
             content_direction=FEED_SOURCE_CATALOG["ai-vertical"]["content_direction"],
             published_at=_clean_text(row.get("publishedAt")),
-            author=_clean_text(row.get("source")),
+            author=_clean_text(author),
             summary=_clean_text(row.get("summary"), max_chars=900),
             tags=_unique(["ai", category]),
-            metrics={"item_id": _clean_text(row.get("id"))} if row.get("id") else {},
+            metrics=metrics,
             rank=len(items) + 1,
             source_confidence=str(FEED_SOURCE_CATALOG["ai-vertical"].get("confidence") or "medium"),
             evidence_role=_feed_evidence_role("ai-vertical", "ai"),
@@ -722,6 +754,61 @@ def _normalize_ai_vertical_items(data: dict[str, Any], *, source_url: str, limit
     return items
 
 
+def search_aihot(
+    keyword: str, *, limit: int = 5, timeout: float = 3.0, window: str = "7d",
+) -> list[dict[str, Any]]:
+    """One anonymous keyword lookup across all categories, without feed failure placeholders."""
+    if not 2 <= len(keyword.strip()) <= 200 or limit < 1:
+        return []
+    url = build_ai_vertical_items_url(mode="all", keyword=keyword, take=limit, window=window)
+    data = _read_json(url, timeout=timeout)
+    return _normalize_ai_vertical_items(data, source_url=url, limit=limit)
+
+
+def _aihot_pages(url: str, limit: int, since: str | None) -> list[dict[str, Any]]:
+    # The old API's timestamp filter is now client-side within a 7-day rolling window.
+    cutoff = 0.0
+    if since and since not in {"1d", "24h", "7d"}:
+        cutoff = _feed_sort_value({"published_at": since})
+        if not cutoff:
+            raise ValueError("Expected an ISO date or timestamp for AIHOT since")
+    items: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    cursors: set[str] = set()
+    current = url
+    # Normally one page. Bound retries for short pages and duplicate or broken cursors.
+    for _ in range(3):
+        try:
+            data = _read_json(current)
+            rows = _normalize_ai_vertical_items(data, source_url=current, limit=100)
+        except (OSError, ValueError, EOFError):
+            if items:
+                return items
+            raise
+        for item in rows:
+            timestamp = _feed_sort_value(item) if cutoff else 0
+            if timestamp < cutoff:
+                if timestamp:  # by=published is descending; undated entries may interleave.
+                    return items
+                continue
+            key = item["metrics"].get("item_id") or item["url"]
+            if key in seen:
+                continue
+            seen.add(key)
+            items.append(item)
+            if len(items) >= limit:
+                return items
+        page = data.get("page")
+        if not isinstance(page, dict) or not page.get("hasMore"):
+            break
+        cursor = page.get("nextCursor")
+        if not isinstance(cursor, str) or not cursor or cursor in cursors:
+            break
+        cursors.add(cursor)
+        current = url + "&" + urllib.parse.urlencode({"cursor": cursor})
+    return items
+
+
 def fetch_ai_vertical_signals(
     query: str = "",
     *,
@@ -732,8 +819,10 @@ def fetch_ai_vertical_signals(
     since: str | None = None,
 ) -> list[dict[str, Any]]:
     """Fetch the internal AI vertical discovery source for AI/WPS routing."""
-    inferred_category = infer_ai_vertical_category(query, category)
-    query_keyword = keyword if keyword is not None else ""
+    query_keyword = (keyword or "").strip()
+    if query_keyword and not 2 <= len(query_keyword) <= 200:
+        return []
+    inferred_category = infer_ai_vertical_category("" if query_keyword else query, category)
     url = build_ai_vertical_items_url(
         mode=mode,
         category=inferred_category,
@@ -750,11 +839,14 @@ def fetch_ai_vertical_signals(
             "keyword": query_keyword,
             "mode": mode,
             "since": since or "",
+            "limit": limit,
         },
     )
     try:
-        data = _read_json(url)
-        items = _normalize_ai_vertical_items(data, source_url=url, limit=limit)
+        recent = _feed_cache_get("ai-vertical", cache_key, ttl=60)
+        if recent and isinstance(recent.get("items"), list):
+            return recent["items"][: max(limit, 1)]
+        items = _aihot_pages(url, max(limit, 1), since)
         items = _annotate_feed_status(items, "fresh", source_id="ai-vertical")
         _feed_cache_set("ai-vertical", cache_key, {"items": items, "url": url, "source_id": "ai-vertical"})
         return items[: max(limit, 1)]
@@ -911,7 +1003,7 @@ def fetch_arxiv(
         for entry in [node for node in list(root) if node.tag.rsplit("}", 1)[-1].lower() == "entry"][: max(limit, 1)]:
             title = _first_xml_text(entry, ("title",))
             entry_url = _first_xml_link(entry) or _first_xml_text(entry, ("id",))
-            published_at = _first_xml_text(entry, ("published", "updated"))
+            published_at = _first_xml_text(entry, ("published",)) or _first_xml_text(entry, ("updated",))
             authors = [
                 _first_xml_text(author, ("name",))
                 for author in list(entry)
@@ -1446,6 +1538,7 @@ def fetch_feed_source(
             limit=limit,
             category=category,
             keyword=keyword,
+            since=time_filter if time_filter in {"1d", "24h", "7d"} else None,
         )
     if resolved == "ai-official":
         return fetch_ai_official_updates(limit=limit, keyword=keyword)

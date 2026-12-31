@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from guanlan.explore.service import DESCRIPTIONS, OUTPUT_FIELDS, schema
 from guanlan.limits import (
     DEFAULT_ARCHIVE_SEARCH_LIMIT,
     DEFAULT_FEEDS_LIMIT,
@@ -37,6 +38,7 @@ V1_TOOL_SURFACE_SCHEMA_VERSION = "guanlan_tool_surface_v1"
 # is a release-contract decision and must update the matching regression tests
 # and public contract documentation.
 V1_TOOL_SURFACE_STABILITY: dict[str, str] = {
+    **dict.fromkeys(OUTPUT_FIELDS, "experimental"),
     "guanlan_status": "stable",
     "guanlan_capabilities": "stable",
     "guanlan_agent": "stable",
@@ -381,6 +383,7 @@ READ_SCHEMA: dict[str, Any] = {
     "type": "object",
     "required": ["url"],
     "properties": {
+        "question": {"type": "string", "description": "Return ranked excerpts only from verified readable page bodies."},
         "url": {"type": "string"},
         "max_chars": {"type": "integer", "minimum": 1},
         "backend": {
@@ -485,6 +488,16 @@ WORKFLOW_SCHEMA: dict[str, Any] = {
 
 
 CORE_AGENT_TOOLS: tuple[AgentTool, ...] = (
+    *(
+        AgentTool(
+            f"guanlan_{name}", ("cli", "mcp", "http"), "experimental",
+            f"guanlan {name}", f"document_{name}", f"/{name}",
+            cli_handler="guanlan.commands.explore.run",
+            service_entrypoint="guanlan.explore.service.execute",
+            request_schema=schema(name), mcp_description=description,
+        )
+        for name, description in DESCRIPTIONS.items()
+    ),
     AgentTool("guanlan_status", ("cli", "mcp", "http"), "stable", "guanlan status", "install_and_runtime_diagnostics", "/health"),
     AgentTool(
         "guanlan_capabilities",

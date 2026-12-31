@@ -239,9 +239,26 @@ CAPABILITIES: tuple[Capability, ...] = (
         examples=["这个品牌最近是不是翻车了？", "竞品最近价格和功能有什么变化？", "App Store 差评主要在骂什么？"],
     ),
     Capability(
+        id="explore",
+        name="网页与论文查证",
+        description="打开网页或 PDF，按行查找、跟随编号链接、渲染 PDF 页面，检索公开论文和图片。",
+        when_to_use="需要核对原文、定位页码或追溯图片出处时。",
+        cli=[
+            "guanlan open https://arxiv.org/pdf/1706.03762v7",
+            'guanlan find ref_id "warmup"',
+            "guanlan click ref_id 1",
+            'guanlan literature "Attention Is All You Need"',
+            'guanlan images "西湖"',
+            "guanlan screenshot ref_id --page 7",
+        ],
+        mcp="guanlan_open / guanlan_find / guanlan_click / guanlan_literature / guanlan_images / guanlan_screenshot",
+        status="experimental",
+        boundary="公开静态内容。快照最多保留 24 小时。摘要、图片许可字段和定位结果需要核对原文。",
+    ),
+    Capability(
         id="search",
         name="互联网搜索",
-        description="多后端搜索、去重、信源分类、可信度评分、中文/英文 profile、scope/site 定向、Baidu 可用性诊断和 Agent 上下文输出。",
+        description="中文政策库与网页搜索、多关键词相关性排序、去重、信源分类、可信度评分、中文/英文 profile、scope/site 定向、Baidu 可用性诊断和 Agent 上下文输出。",
         when_to_use="用户说查一下、搜一下、找资料，或需要一批可筛选的网页证据。",
         cli=[
             "guanlan search \"关键词\" --limit 80",

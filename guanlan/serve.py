@@ -86,7 +86,7 @@ def _dispatch_request(
                 "name": "guanlan",
                 "version": __version__,
                 "mode": "read-only",
-                "local_state_writes": ["research_cases"],
+                "local_state_writes": ["research_cases", "explore_snapshots"],
             }
         if method == "POST" and route == "/cases":
             from guanlan.research_cases import create_case
@@ -336,12 +336,20 @@ def _dispatch_request(
                 "format": "prompt",
                 "prompt": format_research_prompt(packet, style=str(payload.get("style") or "deep")),
             }
+        from guanlan.explore.service import DESCRIPTIONS, execute
+
+        if method == "POST" and route.removeprefix("/") in DESCRIPTIONS:
+            return 200, execute(route.removeprefix("/"), payload)
         if method == "POST" and route == "/read":
             from guanlan.agent_planner import build_agent_followup
             from guanlan.web.read import read_url_with_trace
 
             request = normalize_read_request(payload)
             packet = read_url_with_trace(**request)
+            if payload.get("question"):
+                from guanlan.grounded_search import passages
+
+                packet["question_evidence"] = passages(packet, str(payload["question"]))
             packet["agent_followup"] = build_agent_followup("guanlan_read", packet)
             return 200, packet
         if method == "GET" and route == "/hotnews":

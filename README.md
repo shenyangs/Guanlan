@@ -124,6 +124,28 @@ guanlan recipe run trajectory-map "Cursor 发展历程 竞品格局"
 
 更多命令见 [完整使用手册](docs/full-guide.md) 和 [Agent 使用指南](docs/agent-usage.md)。
 
+## 七项公开检索与原文核对
+
+安装基础包后即可直接进行中文搜索，无需用户提供 API 密钥、账号或付费服务。普通中文问题并行查找公开网页，来源包括搜狗、中国新闻网、头条、新浪、央视网、网易、360 资讯与问答等。部分地域问题会补查 DuckDuckGo 简版中文网页，地铁站首末班可查地铁通公开时刻表。时刻和政策请向运营方或当地主管部门核实。技术问题可补查 CSDN，政策问题可查中国政府网。文字检索优先展示有内容的网页，匹配不足时仍可补充视频和其他来源。站点限定仅交给支持该条件的搜索源。查询会发送至相关公开网站，验证、限流及网络状况可能影响覆盖。
+
+地域问题按城市、方向、线路与时间等条件排序。部分出行问题可根据高德公开地铁图推算换乘，或从携程和 Trip.com 公开网页提取班次示例。线路与班次请向运营方核对。部分文章能在限定时间内直接读取正文或解出页面内嵌的公开数据。用 `--trace --json` 中的 `snippet_origin` 区分正文、简介、搜索摘要、地铁图推算和班次，详见[使用说明](docs/full-guide.md#七项公开检索与原文核对)。
+
+无需注册、配置 API 密钥或购买额度。使用公开搜索需要联网，查询词会发给所用的搜索站。可用 `--trace` 查看各路耗时和跳过原因，`--site` 只保留指定域及其子域。搜索摘要用于筛选线索，具体事实和时效请核对原文。
+
+```bash
+guanlan search "国务院 关于深入实施 人工智能+ 行动的意见" --site gov.cn --trace --json
+guanlan open "https://www.gov.cn/zhengce/content/202508/content_7037861.htm" --json
+guanlan find REF "2035年" --json
+guanlan click REF 7 --json
+guanlan images "西湖" --json
+guanlan literature "Attention Is All You Need" --full-text "4000" --json
+guanlan screenshot PDF_REF --page 7 --output page-7.png
+```
+
+用 `open` 返回的 `ref_id` 替换 `REF`，按本次 `links` 选择链接编号。用 `full_text.ref_id` 或另一次 `open` 返回的 PDF 引用替换 `PDF_REF`。行号、链接编号和页码从 1 开始。`find` 搜索整份已提取文本，`open --lineno` 从指定行续读。`images --url REF` 提取原网页图片，使用前请核对原站许可。
+
+快照限本机当前用户，有效期最长 24 小时，超出缓存容量时较早记录会被淘汰。`--full-text` 只在返回的至多三份公开 PDF 内核查短语。无文本层的扫描件仍可截图。遇到登录、验证码、限流或全文不可用时，请查看来源状态。网页入口、搜索摘要和题录只用于定位，引用前用 `read URL --question "问题" --format json` 或对照原文页核实。
+
 ## 核对开源项目更新
 
 拿到 GitHub 仓库链接，可以先看发布记录，再核对两版发布说明。
@@ -149,7 +171,9 @@ guanlan quality actions --channel github --channel bilibili --strict
 
 推荐任选一种方式。安装或升级后，先确认版本和路径，避免 Agent 调到旧版。
 
-**还在用 0.5.x？** 可直接升级到 v0.10.20，无需逐版安装。使用 MCP 的用户请按 [更新指南](docs/update.md) 保留 MCP 组件，升级后重新连接客户端。
+**v0.11.0 中文检索更新**　基础包附带 3,099 条实操资料和专业文章索引，支持口语提问、条件核对和原文段落定位。手册可以离线检索，专业网站需在线读取原文。基础搜索无需注册、密钥或付费。详见[检索范围与限制](docs/zh-article-index.md)。
+
+**还在用 0.5.x？** 可直接升级到 v0.11.0，无需逐版安装。使用 MCP 的用户请按 [更新指南](docs/update.md) 保留 MCP 组件，升级后重新连接客户端。
 
 ### Homebrew
 
@@ -180,7 +204,7 @@ guanlan read "https://example.com/" --backend direct --no-fallback-search --form
 guanlan status
 ```
 
-看到 `观澜 / Guanlan v0.10.20`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.11.0`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
 
 ## 给 Agent 复制的安装指令
 

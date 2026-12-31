@@ -11,9 +11,10 @@ import datetime as dt
 import json
 import re
 import shlex
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import requests
+if TYPE_CHECKING:
+    import requests
 
 COMMON_HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; GuanlanStock/1.0)",
@@ -1024,6 +1025,8 @@ def _http_get_json(url: str, *, params: dict[str, Any], headers: dict[str, str] 
 
 
 def _http_get(url: str, *, params: dict[str, Any], headers: dict[str, str] | None = None) -> requests.Response:
+    import requests
+
     try:
         response = requests.get(url, params=params, headers=headers or COMMON_HEADERS, timeout=10)
         response.raise_for_status()

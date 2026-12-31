@@ -131,6 +131,9 @@ def main():
     parser.add_argument("--version", action="version", version=f"观澜 / Guanlan v{__version__}")
     sub = parser.add_subparsers(dest="command", help="Available commands")
 
+    from guanlan.commands.explore import register
+
+    register(sub)
     # ── setup ──
     sub.add_parser("setup", help="Interactive configuration wizard")
 
@@ -1314,8 +1317,11 @@ def main():
 
     args = parser.parse_args()
 
-    # Suppress loguru noise unless --verbose
-    _configure_logging(getattr(args, "verbose", False))
+    # The built-in search path has no loguru producers. Avoid initializing a
+    # sink just to remove it on every short-lived search command.
+    verbose = getattr(args, "verbose", False)
+    if args.command != "search" or verbose or "loguru" in sys.modules:
+        _configure_logging(verbose)
 
     if not args.command:
         parser.print_help()
@@ -1407,6 +1413,10 @@ def _dispatch_command(args):
         _cmd_browser_assist(args)
     elif args.command == "wechat-exporter":
         _cmd_wechat_exporter(args)
+    elif hasattr(args, "explore_name"):
+        from guanlan.commands.explore import run
+
+        run(args)
     elif args.command == "search":
         _cmd_search(args)
     elif args.command == "map":

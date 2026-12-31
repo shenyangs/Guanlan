@@ -748,7 +748,7 @@ backends:
 
 插件脚本接收 `query limit` 两个参数，输出 JSON 数组，字段至少包含 `title` 和 `url`。
 
-AnySearch 是可选外部搜索后端，不替代 Guanlan 的默认中文信源链路。默认会以匿名免费额度作为路由兜底增强：只有英文、技术、学术、金融、安全、API/MCP/GitHub/CVE/论文等强适配任务，且默认后端需要补强时，才自动加入 AnySearch。显式使用时可以运行：
+AnySearch 是默认关闭的可选后端。新安装使用公开检索源，七项基础操作均无需密钥。若用户明确选择外部服务，可运行以下命令。
 
 ```bash
 guanlan search "OpenAI API release notes" --backend anysearch --limit 80 --trace
@@ -759,9 +759,9 @@ guanlan configure anysearch-auto off
 激活策略：
 
 - `--backend anysearch`：用户显式选择，立即使用；无 key 时走 AnySearch 匿名免费额度。
-- `anysearch-auto=fallback`：默认模式；强适配任务会优先跑快速公开基线，再用 AnySearch 匿名额度补强；当候选池已足够时，会跳过较慢的 DuckDuckGo HTML 兜底。
+- `anysearch-auto=fallback` 仅在主动开启后为适配的任务补充外部搜索。
 - `anysearch-auto=preferred`：在 AnySearch 强项任务里更靠前使用，适合用户明确想提高外部搜索覆盖时开启。
-- `anysearch-auto=off`：完全关闭 AnySearch 自动路由。
+- `anysearch-auto=off` 为新安装默认值，关闭自动调用。
 - `anysearch-anonymous-auto=on`：默认开启；无 key 时使用 AnySearch 匿名免费额度。
 - `anysearch-anonymous-auto=off`：仅关闭无 key 匿名自动调用；如果用户配置了 `anysearch-key`，自动路由仍可使用用户自己的 key。
 
@@ -839,3 +839,21 @@ guanlan configure --from-browser chrome
 ```
 
 只有在用户明确同意后，才运行敏感命令。
+
+## 七项公开检索与原文核对
+
+安装基础包后即可运行，联网检索无需注册、API 密钥或付费额度。中文查询自动选择中文来源。政策先按标题查中国政府网，多个关键词按覆盖程度排序。搜索站要求验证时会显示来源状态。`--site` 只返回指定域及其子域。
+
+```bash
+guanlan search "国务院 关于深入实施 人工智能+ 行动的意见" --site gov.cn --trace --json
+guanlan open "https://www.gov.cn/zhengce/content/202508/content_7037861.htm" --json
+guanlan find REF "2035年" --json
+guanlan click REF 7 --json
+guanlan images "西湖" --json
+guanlan literature "Attention Is All You Need" --full-text "4000" --json
+guanlan screenshot PDF_REF --page 7 --output page-7.png
+```
+
+用 `open` 返回的 `ref_id` 替换 `REF`，按本次 `links` 选择链接编号。用 `full_text.ref_id` 或另一次 `open` 返回的 PDF 引用替换 `PDF_REF`。行号、链接编号和页码从 1 开始。`find` 搜索整份已提取文本，`open --lineno` 从指定行续读。`images --url REF` 提取原网页图片，使用前请核对原站许可。
+
+快照限本机当前用户，有效期最长 24 小时，超出缓存容量时较早记录会被淘汰。`--full-text` 只在返回的至多三份公开 PDF 内核查短语。无文本层的扫描件仍可截图。遇到登录、验证码、限流或全文不可用时，请查看来源状态。网页入口、搜索摘要和题录只用于定位，引用前用 `read URL --question "问题" --format json` 或对照原文页核实。

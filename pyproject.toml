@@ -1,6 +1,6 @@
 [project]
 name = "guanlan"
-version = "0.10.20"
+version = "0.11.0"
 description = "Guanlan: a China-aware source and platform router for AI agents."
 readme = "README.md"
 license = {text = "MIT"}
@@ -36,7 +36,15 @@ dependencies = [
     "pyyaml>=6.0",
     "rich>=13.0",
     "yt-dlp>=2024.0",
+    "beautifulsoup4>=4.12",
+    # Prebuilt Lexbor wheels. The same article reader works on other platforms.
+    "selectolax==1.0.2; implementation_name == 'cpython' and python_version < '3.16' and sys_platform in 'darwin linux win32' and platform_machine in 'x86_64 AMD64 aarch64 arm64 ARM64'",
+    "pypdfium2>=4.30,<6",
+    "Pillow>=10.4",
     "pypdf>=5.0,<7",
+    "jieba==0.42.1",
+    "pypinyin>=0.51,<1",
+    "opencc-python-reimplemented>=0.1.7,<1",
 ]
 
 [project.optional-dependencies]
@@ -69,9 +77,17 @@ build-backend = "hatchling.build"
 packages = ["guanlan"]
 
 [tool.hatch.build.targets.wheel.force-include]
+"scripts/release_gate.sh" = "guanlan/data/release_gate.sh"
 "NOTICE" = "NOTICE"
 "docs/SOURCE_ATTRIBUTION.md" = "docs/SOURCE_ATTRIBUTION.md"
 "guanlan/data/hotboard_nodes.json" = "guanlan/data/hotboard_nodes.json"
+"guanlan/data/zh_regions.json" = "guanlan/data/zh_regions.json"
+"guanlan/data/zh_districts.json" = "guanlan/data/zh_districts.json"
+"guanlan/data/zh_reference.bin" = "guanlan/data/zh_reference.bin"
+"guanlan/data/zh_handbooks.sqlite3" = "guanlan/data/zh_handbooks.sqlite3"
+"guanlan/data/zh_articles.sqlite3" = "guanlan/data/zh_articles.sqlite3"
+"docs/MANUALS_ATTRIBUTION.md" = "docs/MANUALS_ATTRIBUTION.md"
+"docs/STACK_ATTRIBUTION.md" = "docs/STACK_ATTRIBUTION.md"
 "guanlan/browser_bridge/extension/manifest.json" = "guanlan/browser_bridge/extension/manifest.json"
 "guanlan/browser_bridge/extension/background.js" = "guanlan/browser_bridge/extension/background.js"
 "guanlan/browser_bridge/extension/popup.html" = "guanlan/browser_bridge/extension/popup.html"
@@ -83,9 +99,26 @@ packages = ["guanlan"]
 "guanlan/browser_bridge/extension/icons/icon-128.png" = "guanlan/browser_bridge/extension/icons/icon-128.png"
 
 [tool.hatch.build.targets.sdist.force-include]
+"scripts/data/care-pages.txt" = "scripts/data/care-pages.txt"
+"scripts/data/care-zh.jsonl.gz" = "scripts/data/care-zh.jsonl.gz"
+"scripts/data/practical-lessons.jsonl" = "scripts/data/practical-lessons.jsonl"
+"scripts/data/practical-notes.jsonl" = "scripts/data/practical-notes.jsonl"
+"scripts/data/guitar-guides.jsonl" = "scripts/data/guitar-guides.jsonl"
+"scripts/data/product-guides.jsonl" = "scripts/data/product-guides.jsonl"
+"scripts/data/reading-guides.jsonl" = "scripts/data/reading-guides.jsonl"
+"scripts/data/kdenlive-zh.jsonl.gz" = "scripts/data/kdenlive-zh.jsonl.gz"
+"scripts/data/stack-zh.jsonl" = "scripts/data/stack-zh.jsonl"
+"scripts/data/blender-4.5-zh.jsonl.gz" = "scripts/data/blender-4.5-zh.jsonl.gz"
 "NOTICE" = "NOTICE"
 "docs/SOURCE_ATTRIBUTION.md" = "docs/SOURCE_ATTRIBUTION.md"
 "guanlan/data/hotboard_nodes.json" = "guanlan/data/hotboard_nodes.json"
+"guanlan/data/zh_regions.json" = "guanlan/data/zh_regions.json"
+"guanlan/data/zh_districts.json" = "guanlan/data/zh_districts.json"
+"guanlan/data/zh_reference.bin" = "guanlan/data/zh_reference.bin"
+"guanlan/data/zh_handbooks.sqlite3" = "guanlan/data/zh_handbooks.sqlite3"
+"guanlan/data/zh_articles.sqlite3" = "guanlan/data/zh_articles.sqlite3"
+"docs/MANUALS_ATTRIBUTION.md" = "docs/MANUALS_ATTRIBUTION.md"
+"docs/STACK_ATTRIBUTION.md" = "docs/STACK_ATTRIBUTION.md"
 "guanlan/browser_bridge/extension/manifest.json" = "guanlan/browser_bridge/extension/manifest.json"
 "guanlan/browser_bridge/extension/background.js" = "guanlan/browser_bridge/extension/background.js"
 "guanlan/browser_bridge/extension/popup.html" = "guanlan/browser_bridge/extension/popup.html"

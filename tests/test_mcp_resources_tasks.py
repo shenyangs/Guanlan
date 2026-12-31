@@ -10,7 +10,7 @@ from guanlan.integrations import mcp_server
 
 
 def test_default_mcp_profiles_do_not_drift_and_tasks_is_opt_in():
-    assert len(mcp_server._tool_definitions()) == 25
+    assert len(mcp_server._tool_definitions()) == 31
     assert len(mcp_server._tool_definitions("compact")) == 6
     assert {item["name"] for item in mcp_server._tool_definitions("tasks")} == mcp_server.MCP_TASK_TOOLS
 

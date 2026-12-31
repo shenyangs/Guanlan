@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
 """Optional AnySearch integration and activation policy.
 
-AnySearch is an external search provider. Guanlan enables anonymous fallback by
-default for strong-fit agent search routes, while keeping explicit opt-out
-switches for users who do not want external AnySearch calls.
+AnySearch is an optional external provider. Automatic routing requires opt-in.
 """
 
 from __future__ import annotations
@@ -89,15 +87,15 @@ def anysearch_has_api_key(config: Config | None = None) -> bool:
 
 
 def anysearch_auto_mode(config: Config | None = None) -> str:
-    """Return automatic routing mode: fallback by default, or off/preferred."""
+    """Return automatic routing mode: off by default, or fallback/preferred."""
     cfg = config or Config()
     raw = (
         os.environ.get("GUANLAN_ANYSEARCH_AUTO")
         or str(cfg.get("anysearch_auto") or "")
-        or "fallback"
+        or "off"
     )
     mode = str(raw).strip().lower()
-    return mode if mode in ANYSEARCH_AUTO_MODES else "fallback"
+    return mode if mode in ANYSEARCH_AUTO_MODES else "off"
 
 
 def anysearch_anonymous_auto_allowed(config: Config | None = None) -> bool:
@@ -105,7 +103,7 @@ def anysearch_anonymous_auto_allowed(config: Config | None = None) -> bool:
 
     Explicit `--backend anysearch` is always allowed to use anonymous quota. This
     flag only controls automatic insertion into the normal backend chain. The
-    default is on so Guanlan can use public anonymous quota on routed fit.
+    option only applies after the user has enabled automatic AnySearch routing.
     """
     cfg = config or Config()
     env_raw = os.environ.get("GUANLAN_ANYSEARCH_ANONYMOUS_AUTO")
@@ -166,7 +164,7 @@ def anysearch_activation_plan(
 ) -> dict[str, Any]:
     """Explain when Guanlan should activate AnySearch for a user.
 
-    Default automatic use is anonymous fallback for strong-fit routes. Guanlan
+    Automatic use requires a configured routing mode. Guanlan
     still never persists credentials or reads browser state without user action.
     """
     cfg = config or Config()
@@ -197,7 +195,7 @@ def anysearch_activation_plan(
     if can_auto:
         status = "active" if explicit else f"auto_{mode}"
         next_action = "use_anysearch"
-    elif eligible:
+    elif eligible and mode != "off":
         status = "suggest"
         next_action = "ask_user_or_configure"
     else:
@@ -212,7 +210,7 @@ def anysearch_activation_plan(
         "has_api_key": has_key,
         "anonymous_auto_allowed": anonymous_auto,
         "reasons": _unique_keep_order(reasons),
-        "recommended_commands": [] if can_auto else _activation_commands(has_key=has_key, eligible=eligible),
+        "recommended_commands": [] if can_auto or mode == "off" else _activation_commands(has_key=has_key, eligible=eligible),
         "credential_boundary": (
             "不要读取浏览器 Cookie、Token、密码或控制台页面来获取 AnySearch key；"
             "只允许用户显式配置 key，或在 AnySearch 返回自动注册 key 后经用户确认再保存。"

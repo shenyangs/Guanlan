@@ -10,16 +10,16 @@ from guanlan.anysearch import (
 from guanlan.config import Config
 
 
-def test_anysearch_auto_mode_defaults_to_anonymous_fallback(tmp_path, monkeypatch):
+def test_anysearch_auto_mode_defaults_to_off(tmp_path, monkeypatch):
     monkeypatch.delenv("GUANLAN_ANYSEARCH_AUTO", raising=False)
     monkeypatch.delenv("GUANLAN_ANYSEARCH_ANONYMOUS_AUTO", raising=False)
     config = Config(config_path=tmp_path / "config.yaml")
 
-    assert anysearch_auto_mode(config) == "fallback"
+    assert anysearch_auto_mode(config) == "off"
     assert anysearch_anonymous_auto_allowed(config) is True
 
 
-def test_backend_order_adds_anysearch_by_default_for_strong_fit(monkeypatch):
+def test_backend_order_adds_anysearch_when_opted_in_for_strong_fit(monkeypatch):
     monkeypatch.setenv("GUANLAN_ANYSEARCH_AUTO", "fallback")
     monkeypatch.delenv("ANYSEARCH_API_KEY", raising=False)
     monkeypatch.delenv("GUANLAN_ANYSEARCH_ANONYMOUS_AUTO", raising=False)
@@ -150,7 +150,7 @@ def test_search_web_anysearch_backend_maps_results(monkeypatch):
     assert results[0]["trace"]["anysearch_activation"]["status"] == "active"
 
 
-def test_anysearch_activation_plan_suggests_without_silent_key_access(tmp_path):
+def test_anysearch_stays_inactive_without_explicit_opt_in(tmp_path):
     config = Config(config_path=tmp_path / "config.yaml")
 
     plan = anysearch_activation_plan(
@@ -163,8 +163,9 @@ def test_anysearch_activation_plan_suggests_without_silent_key_access(tmp_path):
         config=config,
     )
 
-    assert plan["status"] == "auto_fallback"
-    assert plan["next_action"] == "use_anysearch"
+    assert plan["status"] == "inactive"
+    assert plan["next_action"] == "keep_default_backends"
+    assert plan["recommended_commands"] == []
     assert "query_matches_anysearch_strength" in plan["reasons"]
     assert "不要读取浏览器 Cookie" in plan["credential_boundary"]
 

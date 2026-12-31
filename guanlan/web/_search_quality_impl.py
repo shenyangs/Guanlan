@@ -918,7 +918,7 @@ def _expand_search_query(
         else:
             additions.extend(["Apple", "iPhone", "知乎", "微博", "评价"])
     if len(normalized) <= 8 or (len(_query_relevance_terms(normalized)) <= 1 and len(normalized) <= 16):
-        if any(term in normalized for term in ("人口", "多少")):
+        if any(term in normalized for term in ("人口", "统计", "普查", "同比", "环比")):
             additions.extend(["统计", "数据", "官方"])
         if any(term in normalized for term in ("为什么", "原因")):
             additions.extend(["原因", "调查", "数据", "观点"])
@@ -1653,9 +1653,71 @@ def _query_already_has_absolute_date(query: str) -> bool:
     )
 
 
+_DATE_SENSITIVE = re.compile(
+    r"发布|发售|涨价|开通|停运|营业|预警|通知|通报|公告|规定|政策|新规|要闻|"
+    r"比赛结果|赛事|名单|市场|行情|报道|活动|舆情|行业|事件|天气|预报|票价|"
+    r"发生|宣布|消息|更新|上线|生效|出台|爆发|开业|开放|开赛|事故|调整方案"
+)
+_PRACTICAL_QUESTION = re.compile(
+    r"怎么|怎样|如何|为啥|为什么|什么原因|什么办法|什么方法|要不要|该不该|怎么办|哪[个边里种]|吗"
+)
+_PERSONAL_ACTIVITY = re.compile(
+    r"(?:我(?:们|家)?|自己|家里)?(?:才|刚刚?)?(?:总是|老是|反复|一直|开始|在学|在练|在用|学会|入手|买了|换了|养了)"
+)
+
+
+def _time_sense(text: str, term: str) -> bool:
+    """A date on the user's situation need not be a date on the evidence.
+
+    Only disambiguate the individual mention. Explicit dates, other
+    occurrences and independent signals still impose their own windows.
+    """
+    sensitive = _DATE_SENSITIVE.search(text)
+    practical = _PRACTICAL_QUESTION.search(text)
+    for m in re.finditer(term, text):
+        left = text[max(0, m.start() - 36) : m.start()].rstrip()
+        right = text[m.end() : m.end() + 45].lstrip()
+        if term == "最近":
+            if re.search(r"(?:离|距|到|去|从|哪个|哪一)[^，。！？,?]{1,24}$", left) and re.match(
+                r"(?:[？?，,。！!呢啊呀]|$|的(?:车站|地铁|公交|站|机场|出口|入口|路|店|医院|银行))",
+                right,
+            ):
+                continue
+            if re.match(
+                r"(?:的)?[0-9一二三四五六七八九十两]+(?:次|条|个|笔|份)(?:提交|记录|操作|文件|版本|日志|修改|数据)",
+                right,
+            ):
+                continue
+        if term == "动态":
+            if re.match(
+                r"规划|链接|绑定|分配|范围|模糊|加载|类型|拉伸|捕捉|平衡|调整|生成|变量|数组|效果|演示",
+                right,
+            ):
+                continue
+            if (
+                _PRACTICAL_QUESTION.search(left)
+                and re.match(r"[\u4e00-\u9fff]{2}", right)
+                and not sensitive
+            ):
+                continue
+        elif (
+            practical
+            and not sensitive
+            and (
+                _PERSONAL_ACTIVITY.match(right)
+                or (term == "刚刚" and re.match(r"开始|学|装|买|换|到|接触|拿到", right))
+            )
+        ):
+            continue
+        return True
+    return False
+
+
 def _recency_term_matches(text: str, term: str) -> bool:
     if re.fullmatch(r"[a-z0-9]+", term):
         return bool(re.search(rf"\b{re.escape(term)}\b", text, flags=re.I))
+    if term in {"最近", "动态", "刚刚"} and term in text:
+        return _time_sense(text, term)
     return term in text
 
 

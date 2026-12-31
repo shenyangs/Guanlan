@@ -20,6 +20,12 @@ from guanlan.source_seeds import (
 from tests.support.webtools_helpers import _FakeResponse
 
 
+@pytest.fixture(autouse=True)
+def isolate_chinese_providers(monkeypatch):
+    """Legacy backend fixtures must not fall through to the live public web."""
+    monkeypatch.setattr("guanlan.web.china.search_public", lambda *args, **kwargs: [])
+
+
 def test_search_web_adds_direct_sports_seeds_when_search_is_empty(monkeypatch):
     requested = []
 

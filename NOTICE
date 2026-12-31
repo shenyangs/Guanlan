@@ -5,6 +5,12 @@ Guanlan is released under the MIT License.
 
 Copyright (c) 2026 Guanlan Team
 
+Regional names and province/prefecture relationships in zh_regions.json
+derive from public facts distributed in china-division 2.7.0 by modood.
+https://github.com/modood/Administrative-divisions-of-China
+No upstream program code is included. The package metadata declares MIT
+and the distributed LICENSE file contains WTFPL v2.
+
 Portions of Guanlan reference or adapt ideas and implementation patterns from
 the following MIT-licensed open-source projects:
 
@@ -33,3 +39,35 @@ License text: https://github.com/kepano/defuddle/blob/0.19.6/LICENSE
 Installed separately through npm; no Defuddle source is bundled with Guanlan.
 
 See docs/SOURCE_ATTRIBUTION.md for the project-level source attribution notes.
+
+Bundled data exception: guanlan/data/zh_reference.bin is NOT MIT.
+Chinese Wikipedia contributors, via Wikimedia 20231101.zh, CC BY-SA 3.0.
+https://huggingface.co/datasets/wikimedia/wikipedia/tree/main/20231101.zh
+https://creativecommons.org/licenses/by-sa/3.0/
+The adapted index is distributed under the same CC BY-SA 3.0 license.
+Filtered, shortened, normalized to simplified characters and indexed.
+Each record preserves the original title. Article and contributor history:
+https://zh.wikipedia.org/wiki/{original_title} (see View history).
+See docs/SOURCE_ATTRIBUTION.md for regeneration and attribution details.
+
+Bundled data exception: guanlan/data/zh_handbooks.sqlite3 contains adapted
+HowToCook (Unlicense), tldr-pages contributors' Chinese manuals (CC BY 4.0)
+and Godot Chinese tutorials (Juan Linietsky, Ariel Manzur and the Godot
+community, CC BY 3.0). Original links, changes and licence references:
+docs/MANUALS_ATTRIBUTION.md. Each indexed document includes its own licence.
+
+Additional manuals, lessons and translated question-and-answer excerpts
+are distributed under their respective terms, including CC BY and CC BY-SA.
+See docs/MANUALS_ATTRIBUTION.md and docs/STACK_ATTRIBUTION.md for source
+links, authors, changes, license versions and third-party notices.
+Text excerpts from 盧家宏《吉他之鑰》 are reprinted with attribution and
+links under the author's permission on each source page. Retain author
+credits and the associated links in docs/MANUALS_ATTRIBUTION.md.
+The article discovery database is an index of source links, headings and
+search signals. The original articles remain with their respective publishers.
+
+Practical notes include original Chinese summaries with references to
+hakupao/badminton-coach and topedu2008/parrot-diary, and simplified Chinese
+adaptations of the Ministry of Agriculture's bird care booklet, 農業部《寵物
+飼養與照顧指南・鳥類篇》, under the Government Website Open Information
+Declaration. See docs/MANUALS_ATTRIBUTION.md for credits and changes.
