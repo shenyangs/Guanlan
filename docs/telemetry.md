@@ -64,7 +64,7 @@ calls send `invocation_heartbeat` while the task is still running:
   "invocation_id": "uuid",
   "surface": "cli",
   "command": "search",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "agent_kind": "codex",
   "agent_id": "anonymous-hash",
   "platform": "darwin",

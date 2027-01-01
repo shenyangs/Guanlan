@@ -5,13 +5,13 @@ from __future__ import annotations
 import re
 import sqlite3
 import zlib
-from contextlib import closing
 from functools import lru_cache
-from pathlib import Path
 
+from guanlan.indexes import data_dir
+from guanlan.indexes.readers import reader
 from guanlan.web import zh_terms
 
-_DATA = Path(__file__).resolve().parents[1] / "data" / "zh_articles.sqlite3"
+_DATA = data_dir() / "zh_articles.sqlite3"
 _BLOCK = re.compile("[一-鿿]{2,}")
 _PREFIX = re.compile(r"^(?:[练把给想将拿学系养]|要用|请问)(?=..)")
 _SUFFIX = re.compile(r"(?<=..)(?:时|里|说|叫|上|要|才|了|该|好|吗|呢|是)$")
@@ -49,7 +49,7 @@ def _vocabulary(query: str) -> tuple[frozenset[str], dict[str, int], frozenset[s
     if not windows:
         return frozenset(), {}, frozenset()
     try:
-        with closing(sqlite3.connect(f"{_DATA.as_uri()}?mode=ro&immutable=1", uri=True)) as db:
+        with reader(_DATA) as db:
             known = frozenset(
                 word
                 for (word,) in db.execute(

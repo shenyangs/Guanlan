@@ -171,9 +171,9 @@ guanlan quality actions --channel github --channel bilibili --strict
 
 推荐任选一种方式。安装或升级后，先确认版本和路径，避免 Agent 调到旧版。
 
-**v0.11.0 中文检索更新**　基础包附带 3,099 条实操资料和专业文章索引，支持口语提问、条件核对和原文段落定位。手册可以离线检索，专业网站需在线读取原文。基础搜索无需注册、密钥或付费。详见[检索范围与限制](docs/zh-article-index.md)。
+**v0.11.1 中文检索更新**　[独立安装器](docs/update.md)可在替换程序前复用 0.11.0 的本地资料，分别更新程序和索引。常规包仍自带完整资料。3,099 条实操手册和 64,000 条百科资料可以离线检索，专业网站需在线读取原文。基础搜索无需注册、密钥或付费。详见[检索范围与限制](docs/zh-article-index.md)。
 
-**还在用 0.5.x？** 可直接升级到 v0.11.0，无需逐版安装。使用 MCP 的用户请按 [更新指南](docs/update.md) 保留 MCP 组件，升级后重新连接客户端。
+**还在用 0.5.x？** 可直接升级到 v0.11.1，无需逐版安装。使用 MCP 的用户请按 [更新指南](docs/update.md) 保留 MCP 组件，升级后重新连接客户端。
 
 ### Homebrew
 
@@ -204,7 +204,7 @@ guanlan read "https://example.com/" --backend direct --no-fallback-search --form
 guanlan status
 ```
 
-看到 `观澜 / Guanlan v0.11.0`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.11.1`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
 
 ## 给 Agent 复制的安装指令
 

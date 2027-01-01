@@ -99,7 +99,7 @@ jobs:
   update-homebrew-tap:
     needs: publish-pypi
     if: ${{ needs.publish-pypi.result == 'success' }}
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     env:
       HOMEBREW_TAP_REPO: shenyangs/homebrew-tap
       HOMEBREW_TAP_NAME: shenyangs/tap
@@ -135,13 +135,17 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --upgrade pip
+          python -m venv "$RUNNER_TEMP/brew-deps"
+          source "$RUNNER_TEMP/brew-deps/bin/activate"
           python -m pip install dist/*.whl
 
           python - <<'PY'
           import json
           import os
+          import re
           import subprocess
           import sys
+          from functools import lru_cache
           import time
           import urllib.request
           from pathlib import Path
@@ -156,7 +160,8 @@ jobs:
           def normalize(name: str) -> str:
               return name.lower().replace("_", "-")
 
-          def pick_release_file(pkg: str, ver: str) -> tuple[str, str]:
+          @lru_cache(maxsize=None)
+          def release_files(pkg: str, ver: str):
               url = f"https://pypi.org/pypi/{pkg}/{ver}/json"
               last_error = None
               for _ in range(20):
@@ -170,7 +175,10 @@ jobs:
               else:
                   raise RuntimeError(f"Failed to fetch {url}: {last_error}")
 
-              files = data.get("urls", [])
+              return [f for f in data.get("urls", []) if not f.get("yanked")]
+
+          def pick_release_file(pkg: str, ver: str) -> tuple[str, str]:
+              files = release_files(pkg, ver)
               sdist = next((f for f in files if f.get("packagetype") == "sdist"), None)
               if sdist:
                   return sdist["url"], sdist["digests"]["sha256"]
@@ -200,19 +208,38 @@ jobs:
           dedup = {(normalize(n), n, v) for n, v in dependencies}
           sorted_deps = sorted(dedup, key=lambda item: item[0])
 
-          resources: list[str] = []
-          for _, dep_name, dep_ver in sorted_deps:
-              dep_url, dep_sha = pick_release_file(dep_name, dep_ver)
-              resources.append(
-                  "\n".join(
-                      [
-                          f'  resource "{dep_name}" do',
-                          f'    url "{dep_url}"',
-                          f'    sha256 "{dep_sha}"',
-                          "  end",
+          def mac_wheel(pkg, ver, arch):
+              # Match the same Python, minimum macOS and architecture as the tap.
+              tag = "py3-none" if normalize(pkg) == "pypdfium2" else "cp312-cp312"
+              for file in release_files(pkg, ver):
+                  match = re.search(rf"-{tag}-macosx_(\d+)_(\d+)_{arch}\.whl$", file["filename"])
+                  if match and tuple(map(int, match.groups())) <= (13, 0):
+                      return [
+                          f'        url "{file["url"]}", using: :nounzip',
+                          f'        sha256 "{file["digests"]["sha256"]}"',
                       ]
-                  )
-              )
+              raise RuntimeError(f"No matching macOS wheel: {pkg} {ver} {arch}")
+
+          resources: list[str] = []
+          wheels = []
+          for key, dep_name, dep_ver in sorted_deps:
+              dep_url, dep_sha = pick_release_file(dep_name, dep_ver)
+              source = [f'    url "{dep_url}"', f'    sha256 "{dep_sha}"']
+              if key in {"selectolax", "pypdfium2", "pillow"}:
+                  dep_name = key
+                  wheels.append(key)
+                  source = [
+                      '    if OS.mac? && MacOS.version >= :ventura',
+                      '      if Hardware::CPU.arm?',
+                      *mac_wheel(dep_name, dep_ver, "arm64"),
+                      '      else',
+                      *mac_wheel(dep_name, dep_ver, "x86_64"),
+                      '      end',
+                      '    else',
+                      *["  " + line for line in source],
+                      '    end',
+                  ]
+              resources.append("\n".join([f'  resource "{dep_name}" do', *source, "  end"]))
 
           resources_block = "\n\n".join(resources)
           lines = [
@@ -236,7 +263,17 @@ jobs:
               [
                   "",
                   "  def install",
-                  "    virtualenv_install_with_resources",
+                  "    if OS.mac? && MacOS.version >= :ventura",
+                  f"      wheels = %w[{' '.join(wheels)}]",
+                  "      venv = virtualenv_install_with_resources(without: wheels)",
+                  "      wheels.each do |name|",
+                  "        resource(name).stage do",
+                  '          venv.pip_install Pathname.pwd.glob("*.whl").fetch(0)',
+                  "        end",
+                  "      end",
+                  "    else",
+                  "      virtualenv_install_with_resources",
+                  "    end",
                   "  end",
                   "",
                   "  test do",
@@ -273,6 +310,14 @@ jobs:
           git commit -m "chore: 同步 Guanlan ${GITHUB_REF_NAME#v} Homebrew 公式"
           git push
 
+  verify-homebrew:
+    needs: update-homebrew-tap
+    runs-on: macos-latest
+    env:
+      HOMEBREW_TAP_REPO: shenyangs/homebrew-tap
+      HOMEBREW_TAP_NAME: shenyangs/tap
+      PACKAGE_NAME: guanlan
+    steps:
       - name: Verify Homebrew tap install
         env:
           RAW_TAG: ${{ github.ref_name }}

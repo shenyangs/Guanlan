@@ -11,12 +11,13 @@ import time
 import zlib
 from concurrent.futures import Future
 from concurrent.futures import TimeoutError as FutureTimeout
-from contextlib import closing
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from guanlan.indexes import data_dir
+from guanlan.indexes.readers import reader
 from guanlan.web import zh_directory as directory
 from guanlan.web import (
     zh_focus,
@@ -30,13 +31,25 @@ from guanlan.web import (
 from guanlan.web.search_types import SearchResult
 from guanlan.web.zh_directory import BLURB, BODY, TITLE, Entry, grams, normalize
 
-_DATA = Path(__file__).resolve().parents[1] / "data" / "zh_articles.sqlite3"
+_DATA = data_dir() / "zh_articles.sqlite3"
 _SKIP = re.compile(
     r"[:：|@/“”]|(?:19|20)\d{2}年|最新|今年|近期|昨天|今天|本月|实时|新闻|行情|价格|费用|"
     r"多少钱|补贴|政策|报名|下载地址|就医|医疗|用药|急救|诊断|治疗|疫苗|发烧|孕妇|中毒|"
     r"汇率|股票|投诉|贷款|理财|投资|出入境|签证|哪家好|排行榜|十大品牌|旗舰店"
 )
 _OFFICIAL = frozenset({"www.gdmoa.org", "www.zslib.com.cn"})
+_CONTACT = re.compile(
+    r"(?:联[系络]|咨询|报名|客服|办公|招生)(?:电话|邮箱|方式|地址|热线|人)\s*[：:]|"
+    r"(?:电子邮(?:箱|件)|E-?mail|传真|邮编|微信号)\s*[：:]|"
+    r"[\w.%+-]+@[\w.-]+\.[a-z]{2,}", re.I
+)
+
+
+def _incidental_contact(terms: set[str], heading: str, excerpt: str) -> bool:
+    """A venue or station mentioned only in a sign-up footer isn't the subject."""
+    return bool(_CONTACT.search(excerpt[:150])) and not any(
+        term in heading for term in terms
+    )
 
 
 @dataclass(frozen=True)
@@ -91,8 +104,6 @@ def _venue(query: str, title: str) -> bool:
 
 
 def _ranks(query: str, extra: list[Entry], path: Path) -> list[Candidate]:
-    import sqlite3
-
     from guanlan.web import zh_sections
 
     query = normalize(query)
@@ -104,7 +115,7 @@ def _ranks(query: str, extra: list[Entry], path: Path) -> list[Candidate]:
     if not terms:
         return []
     words = zh_focus.words(query)
-    with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro&immutable=1", uri=True)) as db:
+    with reader(path) as db:
         schema = db.execute("PRAGMA user_version").fetchone()[0]
         if schema not in {3, 4, 5, 6, 7, 8, 9}:
             return []
@@ -519,7 +530,7 @@ def _sections(path: Path) -> tuple[tuple[str, str], ...]:
     except ImportError:
         return ()
     try:
-        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro&immutable=1", uri=True)) as db:
+        with reader(path) as db:
             return tuple(
                 (k, v)
                 for k, v in db.execute(
@@ -766,6 +777,8 @@ def _passage(
     if plan and not plan.compatible((title + "\n" + excerpt[:150]).casefold()):
         return None
     hits = {t for t in zh_focus.terms(query) if t in visible}
+    if method != "table_row" and _incidental_contact(hits, normalize(title + " " + row.topic), excerpt):
+        return None
     if not record and method != "table_row" and not zh_focus.subject_visible(
         query, hits, normalize(title + " " + row.topic)
     ):

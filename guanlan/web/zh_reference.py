@@ -10,13 +10,13 @@ import zlib
 from collections import defaultdict
 from functools import lru_cache
 from heapq import nlargest
-from pathlib import Path
 from urllib.parse import quote
 
+from guanlan.indexes import data_dir
 from guanlan.web import zh_local, zh_passages, zh_terms
 from guanlan.web.search_types import SearchResult
 
-_DATA = Path(__file__).resolve().parents[1] / "data" / "zh_reference.bin"
+_DATA = data_dir() / "zh_reference.bin"
 _HAN = re.compile(r"[\u3400-\u9fff]{2,}")
 _SKIP = re.compile(
     r"最新|今年|近期|现在|本周|今天|今日|明天|实时|新闻|发布|公告|价格|多少钱|"
@@ -67,7 +67,32 @@ def _posting(
     return tuple(ids[:split]), tuple(ids[split:])
 
 
-def _block(data: mmap.mmap, num: int) -> list[str]:
+def _compact_posting(
+    data: mmap.mmap, base: int, size: int, key: int
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    # GLR3 stores the high 16 bits once per bucket. Offsets are in uint16s.
+    lo, hi = struct.unpack_from("<II", data, base + (key >> 16) * 4)
+    end = hi
+    suffix = key & 65535
+    base += 65537 * 4
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if struct.unpack_from("<H", data, base + mid * 6)[0] < suffix:
+            lo = mid + 1
+        else:
+            hi = mid
+    if lo >= end or lo >= size:
+        return (), ()
+    found, word, following = struct.unpack_from("<HI2xI", data, base + lo * 6)
+    split, start = word >> 23, word & 0x7FFFFF
+    count = (following & 0x7FFFFF) - start
+    if found != suffix or not split <= count <= 4095:
+        return (), ()
+    ids = struct.unpack_from(f"<{count}H", data, base + (size + 1) * 6 + 2 * start)
+    return ids[:split], ids[split:]
+
+
+def _lines(data: mmap.mmap, num: int) -> list[bytes]:
     start, end = struct.unpack_from("<II", data, 16 + 4 * num)
     if not 0 < end - start < 65536:
         raise ValueError("invalid reference block")
@@ -75,7 +100,11 @@ def _block(data: mmap.mmap, num: int) -> list[str]:
     body = reader.decompress(data[start:end], 65536)
     if not reader.eof:
         raise ValueError("truncated reference block")
-    return body.decode("utf-8").splitlines()
+    return body.splitlines()
+
+
+def _block(data: mmap.mmap, num: int) -> list[str]:
+    return [line.decode("utf-8") for line in _lines(data, num)]
 
 
 def _coherent(text: str, terms: list[str]) -> bool:
@@ -104,7 +133,7 @@ def _focus_excerpt(text: str, terms: list[str]) -> str:
 
 def _retrieve(query: str, data: mmap.mmap, limit: int) -> list[SearchResult]:
     magic, count, blocks, size = struct.unpack_from("<4sIII", data)
-    if magic != b"GLR2" or blocks != (count + 15) // 16 or size > len(data) // 8:
+    if magic not in (b"GLR2", b"GLR3") or blocks != (count + 15) // 16 or size > len(data) // 8:
         return []
     query = re.sub(r"[“”「」『』]", "", query.strip().rstrip("?？"))
     definition = _GLOSS.fullmatch(query.replace(" ", ""))
@@ -125,16 +154,17 @@ def _retrieve(query: str, data: mmap.mmap, limit: int) -> list[SearchResult]:
     ]
     votes: dict[int, float] = defaultdict(float)
     weights = {}
+    posting = _compact_posting if magic == b'GLR3' else _posting
     for gram in sorted(grams):
         a, b = gram
-        heads, texts = _posting(data, 20 + 4 * blocks, size, (ord(a) << 16) | ord(b))
+        heads, texts = posting(data, 20 + 4 * blocks, size, (ord(a) << 16) | ord(b))
         weight = 1 / math.log(3 + len(texts) + len(heads))
         weights[gram] = weight
         for doc in heads:
             votes[doc] += weight * 2.4
         for doc in texts:
             votes[doc] += weight
-    decoded: dict[int, list[str]] = {}
+    decoded: dict[int, list[bytes]] = {}
     matches = []
     numbers = re.findall(r"\d+", query)
     weight_sum = sum(weights.values())
@@ -143,8 +173,8 @@ def _retrieve(query: str, data: mmap.mmap, limit: int) -> list[SearchResult]:
             continue
         num, offset = divmod(doc, 16)
         if num not in decoded:
-            decoded[num] = _block(data, num)
-        original, title, body = decoded[num][offset].split("\t")
+            decoded[num] = _lines(data, num)
+        original, title, body = decoded[num][offset].decode("utf-8").split("\t")
         literal = title in query
         best = None
         # Posting lists point at articles. Verify the evidence again within

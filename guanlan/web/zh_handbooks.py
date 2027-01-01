@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import sqlite3
 
+from guanlan.indexes import data_dir
+from guanlan.indexes.readers import reader
 from guanlan.web import (
     zh_concepts,
     zh_fields,
@@ -24,7 +26,7 @@ from guanlan.web import (
 )
 from guanlan.web.search_types import SearchResult
 
-_DATA = Path(__file__).resolve().parents[1] / "data" / "zh_handbooks.sqlite3"
+_DATA = data_dir() / "zh_handbooks.sqlite3"
 _SKIP = re.compile(
     r"[:：|@/“”]|(?:19|20)\d{2}年|最新|今年|近期|昨天|今天|本月|实时|新闻|价格|费用|多少钱|"
     r"报名|补贴|下载地址|开放时间|门票|预约|攻略路线|就医|医疗|用药|急救|诊断|治疗|孕妇"
@@ -1178,9 +1180,6 @@ def _reconsider(
 @lru_cache(maxsize=16)
 def _lookup(query: str, path: Path) -> tuple[tuple[str, str, str, str, str, int], ...]:
     # The cache stores immutable hits, never search ranks or mutable trace data.
-    import sqlite3
-    from contextlib import closing
-
     query = zh_concepts.focus(query)
     words = _words(query)
     if not words:
@@ -1223,7 +1222,7 @@ def _lookup(query: str, path: Path) -> tuple[tuple[str, str, str, str, str, int]
     exact_title = False
     pool: list[tuple[int, _Row]] = []
     previous = {}
-    with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro&immutable=1", uri=True)) as db:
+    with reader(path) as db:
         # Do not deserialize any book until FTS has selected a bounded shortlist.
         lexical = db.execute(
             "SELECT rowid FROM passages WHERE passages MATCH ? "

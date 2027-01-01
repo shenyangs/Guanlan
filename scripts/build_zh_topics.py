@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import heapq
 import re
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -193,6 +194,9 @@ def build(source: Path, output: Path):
         sum(len(x[3]) for x in selected),
         flush=True,
     )
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from guanlan.indexes.reference import compact
+
     pack(
         sorted(
             ((original, title, text) for _, title, original, text in selected), key=lambda x: x[1]
@@ -200,6 +204,7 @@ def build(source: Path, output: Path):
         output,
         magic=b"GLR2",
     )
+    output.write_bytes(compact(output.read_bytes()))
 
 
 if __name__ == "__main__":
