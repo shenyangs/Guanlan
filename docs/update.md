@@ -1,18 +1,20 @@
 # 观澜更新指南
 
-## 0.11.1 独立安装器
+## 0.11.2 的 Skill 和独立安装器
 
-从 [GitHub Release](https://github.com/shenyangs/Guanlan/releases/tag/v0.11.1) 获取文件和 [SHA256SUMS](https://github.com/shenyangs/Guanlan/releases/download/v0.11.1/SHA256SUMS)。选与当前安装渠道相符的一项，解压到空目录，在该目录执行。保持原来的用户账号和 Python 环境。无需注册、密钥或订阅。
+常规安装已包含两套 Skill。运行 `guanlan skill --list` 查看名称，按需[选择或下载通用搜索和品牌传播 Skill](../skills/README.md)。升级 CLI 后，已复制到客户端的旧 Skill 需要单独更新。
+
+从 [GitHub Release](https://github.com/shenyangs/Guanlan/releases/tag/v0.11.2) 获取文件和 [SHA256SUMS](https://github.com/shenyangs/Guanlan/releases/download/v0.11.2/SHA256SUMS)。选与当前安装渠道相符的一项，解压到空目录，在该目录执行。保持原来的用户账号和 Python 环境。无需注册、密钥或订阅。
 
 | 场景 | 选择 | 命令 |
 | --- | --- | --- |
-| 原来在 Python 虚拟环境内用 pip 安装了 0.11.0 | [升级 ZIP，1.40 MB](https://github.com/shenyangs/Guanlan/releases/download/v0.11.1/guanlan-0.11.1-upgrade.zip) | 在原环境运行 `python guanlan-install.pyz` |
-| 原来使用 uv tool | [升级 ZIP，1.40 MB](https://github.com/shenyangs/Guanlan/releases/download/v0.11.1/guanlan-0.11.1-upgrade.zip) | `python3 guanlan-install.pyz --uv`，uv 会刷新依赖 |
-| 全新安装，能下载 Python 依赖 | [完整 ZIP，43.54 MB](https://github.com/shenyangs/Guanlan/releases/download/v0.11.1/guanlan-0.11.1-complete.zip) | 在新环境运行 `python guanlan-install.pyz` |
-| 断网全新安装 | [Mac 离线 ZIP，81.44 MB](https://github.com/shenyangs/Guanlan/releases/download/v0.11.1/guanlan-0.11.1-offline-macos-arm64-cp312.zip) | 在新环境运行 `python guanlan-install.pyz` |
+| 原来在 Python 虚拟环境内用 pip 安装了 0.11.0 或 0.11.1 | [升级 ZIP](https://github.com/shenyangs/Guanlan/releases/download/v0.11.2/guanlan-0.11.2-upgrade.zip) | 在原环境运行 `python guanlan-install.pyz` |
+| 原来使用 uv tool | [升级 ZIP](https://github.com/shenyangs/Guanlan/releases/download/v0.11.2/guanlan-0.11.2-upgrade.zip) | `python3 guanlan-install.pyz --uv`，uv 会刷新依赖 |
+| 全新安装，能下载 Python 依赖 | [完整 ZIP](https://github.com/shenyangs/Guanlan/releases/download/v0.11.2/guanlan-0.11.2-complete.zip) | 在新环境运行 `python guanlan-install.pyz` |
+| 断网全新安装 | [Mac 离线 ZIP](https://github.com/shenyangs/Guanlan/releases/download/v0.11.2/guanlan-0.11.2-offline-macos-arm64-cp312.zip) | 在新环境运行 `python guanlan-install.pyz` |
 | 常规 PyPI、pipx、Homebrew 或 MCP 一键更新 | 原安装渠道 | 仍按下文全量重装，下载量与独立安装器不同 |
 
-新环境可用 `python3 -m venv .venv` 创建，再运行 `.venv/bin/python guanlan-install.pyz`。Mac 离线包适用于 macOS 13 及以上的 Apple Silicon 和 CPython 3.12，包含基础依赖，不含 Python 本身、uv 或可选 MCP 组件。离线全新安装需预先取得这个包。安装器自动读取同目录文件，保留解压后的文件名和子目录。升级 ZIP 只带程序和差异，依赖完整的 0.11.0 基线。uv 的依赖缓存如果失效，可能另有下载。
+新环境可用 `python3 -m venv .venv` 创建，再运行 `.venv/bin/python guanlan-install.pyz`。Mac 离线包适用于 macOS 13 及以上的 Apple Silicon 和 CPython 3.12，包含基础依赖，不含 Python 本身、uv 或可选 MCP 组件。离线全新安装需预先取得这个包。安装器自动读取同目录文件，保留解压后的文件名和子目录。升级 ZIP 只带程序和差异，依赖完整的 0.11.0 或 0.11.1 基线。uv 的依赖缓存如果失效，可能另有下载。
 
 默认同时更新程序和资料。已有兼容资料时可以先运行 `python guanlan-install.pyz --program-only`，再单独运行 `python guanlan-install.pyz --index-only`。0.11.0 的程序还不能读取独立资料目录，首次不可只更新索引。uv 用户在以上命令中都加 `--uv`。用原安装环境运行 `guanlan version` 和 `guanlan doctor --install-check`，长驻进程和 MCP 客户端需重启以读取新一代索引。
 
@@ -21,14 +23,14 @@
 维护者可在仓库根目录用以下命令生成安装器。输入为当前完整 wheel 和从旧版 wheel 的 `guanlan/data` 提取的资料目录。多个旧版可重复指定 `--base`。仅在准备了目标平台的依赖 wheel 时才加 `--wheels`。
 
 ```bash
-python -m scripts.build_index_release dist/guanlan-0.11.1-py3-none-any.whl dist/index-assets --base dist/base-0.11.0 --archives dist/bundles
+python -m scripts.build_index_release dist/guanlan-0.11.2-py3-none-any.whl dist/index-assets --base dist/base-0.11.0 --archives dist/bundles
 ```
 
-独立安装器内置清单及每个文件的大小和 SHA-256。未附同目录程序时，才会从版本对应的 GitHub Release 取文件。维护者也可以用 `--source` 指定本地目录或 HTTPS 镜像。发布时将 `dist/index-assets` 全部文件作为独立附件，不要混入 PyPI 分发目录。实测见[独立索引验收](reports/zh-index-0.11.1.md)。
+独立安装器内置清单及每个文件的大小和 SHA-256。未附同目录程序时，才会从版本对应的 GitHub Release 取文件。维护者也可以用 `--source` 指定本地目录或 HTTPS 镜像。发布时将 `dist/index-assets` 全部文件作为独立附件，不要混入 PyPI 分发目录。0.11.1 的基线实测见[独立索引验收](reports/zh-index-0.11.1.md)。
 
-## 从 0.5.x 直接升级
+## 从早期版本升级
 
-0.5.x 可以直接升级到最新版。请在原安装渠道全量重装一次，有 MCP 客户端的用户在完成后重新连接观澜 MCP。
+早期版本可以直接升级到最新版。请在原安装渠道全量重装一次，有 MCP 客户端的用户在完成后重新连接观澜 MCP。
 
 | 安装渠道 | 全量重装命令 |
 | --- | --- |
@@ -158,11 +160,9 @@ guanlan doctor --trace
 
 ## Skill 更新
 
-如果用户已经安装过 Agent skill，更新包后同步一次：
+更新 CLI 后，Agent 已安装的 Skill 仍是原来的文件。先检查 `guanlan skill --help`。支持 `--name` 时，按需要用 `guanlan skill --install --name guanlan` 或 `guanlan skill --install --name brand-guanlan` 同步对应版本。默认 `--install` 只管通用搜索。
 
-```bash
-guanlan skill --install
-```
+使用旧 CLI、需要独立升级或只想更新某个 Agent 时，使用[单独下载包及旧路径对照](../skills/README.md)。先备份同名文件的本地改动。更新后重新加载 Agent，并确认识别到所选名称。
 
 ## 可选工具更新
 

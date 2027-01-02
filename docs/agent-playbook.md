@@ -20,7 +20,8 @@
 - `AGENTS.md`
 - `docs/agent-playbook.md`
 - `docs/agent-usage.md`
-- `guanlan/skill/SKILL.md`
+- `skills/guanlan/SKILL.md`
+- `skills/brand-guanlan/SKILL.md`
 
 在开始做新自动化、评测、benchmark、MCP 编排前，至少重新读一次本文件和 `AGENTS.md`。
 
@@ -29,6 +30,8 @@
 ## 发版纪律
 
 版本提交不是完整发版。只把 `main` 推上远端，不能算完成；必须继续完成同版本 tag、PyPI、Homebrew tap、官网部署和本地安装验证。推荐直接使用 `scripts/publish_release.sh`，不要把“稍后再打 tag / 稍后再同步官网”留成口头约定。
+
+官网按[发布自动化](release-automation.md)执行。推送前先核验生产 SSH 目标、`current` 和两个 HTTPS 虚拟主机。禁止回退旧服务器。发布后用 `scripts/deploy_website_ecs.sh --verify --version X.Y.Z` 对 `guanlan.xin` 和 `www.guanlan.xin` 的公网首页及全部静态文件逐字节比对标签。只看到版本号、源站成功或某一个域名正常，都不能报完成。
 
 ## 先记住定位
 

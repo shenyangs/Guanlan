@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 import urllib.request
+import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -124,6 +125,8 @@ def verify(work, directory, server, cold):
     with urllib.request.urlopen(url + "/release/" + app.name) as stream:
         app.write_bytes(stream.read())
     assert app.read_bytes() == (work / "release" / app.name).read_bytes()
+    with zipfile.ZipFile(app) as installer:
+        version = json.loads(installer.read("release.json"))["version"]
     for mode in ("uv-upgrade", "uv-retry"):
         run(sys.executable, app, "--source", url + "/release", "--uv")
         record(mode)
@@ -132,7 +135,8 @@ def verify(work, directory, server, cold):
             interpreter,
             "-I",
             "-c",
-            "from guanlan import __version__; from guanlan.web.zh_reference import search;assert __version__=='0.11.1' and search('光合作用是什么',3)",
+            "import sys; from guanlan import __version__; from guanlan.web.zh_reference import search;assert __version__==sys.argv[1] and search('光合作用是什么',3)",
+            version,
         )
 
 

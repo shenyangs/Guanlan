@@ -19,6 +19,8 @@
 <p align="center">
   <a href="#30-秒-tldr">30 秒 TL;DR</a> ·
   <a href="#安装">安装</a> ·
+  <a href="skills/README.md">Agent Skills</a> ·
+  <a href="https://github.com/shenyangs/Guanlan/releases/latest">正式版</a> ·
   <a href="#安全边界">安全边界</a> ·
   <a href="#文档入口">文档</a>
 </p>
@@ -49,6 +51,15 @@ guanlan agent "人工智能 政策 最新" --json
 guanlan search "人工智能 政策 最新" --profile china --limit 80
 ```
 
+## 选用 Agent Skill
+
+| 我想做什么 | 选择 | 下载 |
+| --- | --- | --- |
+| 查新闻、读网页、核对产品参数、查论文和图片出处 | [`guanlan` · 通用搜索](skills/guanlan/SKILL.md) | [中文](skills/guanlan.zip?raw=true) · [English](skills/guanlan-en.zip?raw=true) |
+| 做品牌日报、查投诉、梳理危机、对比竞品、复核对外文案 | [`brand-guanlan` · 品牌传播](skills/brand-guanlan/SKILL.md) | [中文](skills/brand-guanlan.zip?raw=true) |
+
+两套 Skill 可以并存，共用本机 CLI。用 `guanlan skill --list` 查看两套 Skill，`guanlan skill --install` 安装通用版，`guanlan skill --install --name brand-guanlan` 安装品牌版。旧版 CLI 可直接搭配独立包使用。详见[安装、迁移与日报复核](skills/README.md)。
+
 ## 最稳能力
 
 1. **中文网页搜索**：公开网页搜索、去重、排序、来源标注，默认给 Agent 足够大的候选池。
@@ -70,7 +81,7 @@ guanlan agent "WPS AI 灵犀 最近热点" --mode fresh --json
 guanlan search "新质生产力 政策 原文" --profile china --limit 80 --trace
 
 # scope 默认是软收敛：优先看这类信源，质量不足时自动混入开放网页
-guanlan search "AI Agent 发展趋势 2025" --profile china --scope tech_dev --limit 80 --trace
+guanlan search "AI Agent 近期发展趋势" --profile china --scope tech_dev --limit 80 --trace
 
 # 为 WPS/AI Office 赛道找选题线索，品牌、竞品、技术、信创、安全和热点一起看
 guanlan research "WPS AI PPT Agent 办公选题 最近热点" --preset wps_office --limit 80 --read-top 5 --advisor
@@ -112,8 +123,9 @@ guanlan hotnews today --limit 80 --trends
 
 # 5. 把一个主题变成长期观察意图，先诊断 fire，再按需记录 seen
 guanlan watch plan "OpenAI API release notes" --profile english
-guanlan watch add "WPS AI PPT Agent 办公选题" --feed-source curated --schedule "daily 09:00"
-guanlan watch fire <id> --record-seen --limit 30
+# 确认需要保存任务后执行。预览时不写入去重记录。
+guanlan watch add "WPS AI PPT Agent 办公选题" --id office-news --feed-source curated --schedule "daily 09:00"
+guanlan watch fire office-news --limit 80
 
 # 6. 不确定去哪搜时，先看信源路由
 guanlan route "AI 产业政策 地方 补贴" --json
@@ -171,9 +183,9 @@ guanlan quality actions --channel github --channel bilibili --strict
 
 推荐任选一种方式。安装或升级后，先确认版本和路径，避免 Agent 调到旧版。
 
-**v0.11.1 中文检索更新**　[独立安装器](docs/update.md)可在替换程序前复用 0.11.0 的本地资料，分别更新程序和索引。常规包仍自带完整资料。3,099 条实操手册和 64,000 条百科资料可以离线检索，专业网站需在线读取原文。基础搜索无需注册、密钥或付费。详见[检索范围与限制](docs/zh-article-index.md)。
+**v0.11.2 安装与检索**　[独立安装器](docs/update.md)可在替换程序前复用 0.11.0 或 0.11.1 的完整本地资料，分别更新程序和索引。常规包仍自带完整资料。3,099 条实操手册和 64,000 条百科资料可以离线检索，专业网站需在线读取原文。基础搜索无需注册、密钥或付费。详见[检索范围与限制](docs/zh-article-index.md)。
 
-**还在用 0.5.x？** 可直接升级到 v0.11.1，无需逐版安装。使用 MCP 的用户请按 [更新指南](docs/update.md) 保留 MCP 组件，升级后重新连接客户端。
+**升级**　对照[最新正式版](https://github.com/shenyangs/Guanlan/releases/latest)和[更新指南](docs/update.md)选择原安装渠道。使用 MCP 时保留对应组件，升级后重新连接客户端。
 
 ### Homebrew
 
@@ -204,7 +216,7 @@ guanlan read "https://example.com/" --backend direct --no-fallback-search --form
 guanlan status
 ```
 
-看到 `观澜 / Guanlan v0.11.1`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.11.2`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
 
 ## 给 Agent 复制的安装指令
 

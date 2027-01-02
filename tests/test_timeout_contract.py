@@ -12,7 +12,8 @@ def test_agent_memory_surfaces_warn_about_timeout_units():
         ROOT / "docs" / "agent-playbook.md",
         ROOT / "docs" / "agent-usage.md",
         ROOT / "docs" / "full-guide.md",
-        ROOT / "guanlan" / "skill" / "SKILL.md",
+        ROOT / "skills" / "guanlan" / "SKILL.md",
+        ROOT / "skills" / "brand-guanlan" / "SKILL.md",
     ]
 
     for doc in docs:

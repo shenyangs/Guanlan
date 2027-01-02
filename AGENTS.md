@@ -2,8 +2,8 @@
 
 This repository is designed as a CLI-first search productivity tool for AI agents.
 
-Memory rule: treat `AGENTS.md`, `docs/agent-playbook.md`, `docs/agent-usage.md`, and
-`guanlan/skill/SKILL.md` as the durable memory surfaces for how to operate Guanlan. Before building
+Memory rule: treat `AGENTS.md`, `docs/agent-playbook.md`, `docs/agent-usage.md`,
+`skills/guanlan/SKILL.md` and `skills/brand-guanlan/SKILL.md` as the durable memory surfaces for how to operate Guanlan. Before building
 new benchmarks, automations, or MCP workflows, reread at least `AGENTS.md` and
 `docs/agent-playbook.md`.
 
@@ -32,6 +32,12 @@ tag happen together; PyPI publishing is tag-triggered, so a version commit witho
 complete release. Pushing `main` alone is never the end of a release. After the version commit lands,
 you must continue through `scripts/publish_release.sh` or an equivalent full release path until tag,
 PyPI, Homebrew tap, website deploy, and local installer verification all succeed for that same version.
+
+官网发布规则（详见 `docs/release-automation.md`）
+
+- 获得本次发布授权后，使用 `scripts/publish_release.sh`。推送 `main` 前必须通过 `scripts/deploy_website_ecs.sh --preflight --version X.Y.Z` 只读预检。仅使用发布机本仓库绑定的生产 SSH 别名、端点摘要和已核验的主机密钥。禁止旧实例、裸 IP 默认页、云助手和任意目标覆盖。预检不通过就停止。
+- 只发布与远端 `main`、远端标签和本地 HEAD 一致的 `vX.Y.Z:website`。在 `/var/www/guanlan-site/releases` 独立解包核验摘要后原子切换 `current`。源站必须按两个 HTTPS 域名分别检查虚拟主机，失败时恢复上一个目录并核实结果。
+- 必须通过 `scripts/deploy_website_ecs.sh --verify --version X.Y.Z` 的公网验收。`https://guanlan.xin/` 和 `https://www.guanlan.xin/` 的首页及标签下全部资源都须直接返回 HTTP 200 且字节完全一致。记录匹配数和失败路径。任一不符或跳过检查均按发布未完成处理。公网延迟只重试读取，禁止盲目重发或切换服务器。
 
 Install/update rule: after installing or upgrading Guanlan, always do a full reinstall, not an
 incremental upgrade, before configuring MCP, optional channels, or auth. Prefer one clean path:

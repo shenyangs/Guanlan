@@ -1,127 +1,269 @@
-# -*- coding: utf-8 -*-
-"""Regression coverage for the no-SSH website deployment fallback."""
+"""Production release safeguards, including a local run of the remote switch."""
 
-import importlib.util
-import pathlib
-import ssl
-import urllib.error
+from __future__ import annotations
+
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-SCRIPT_PATH = ROOT / "scripts" / "deploy_website_cloud_assistant.py"
-SPEC = importlib.util.spec_from_file_location("deploy_website_cloud_assistant", SCRIPT_PATH)
-assert SPEC and SPEC.loader
-cloud_assistant = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(cloud_assistant)
+from scripts import website_release as web
+
+ROOT = Path(__file__).resolve().parents[1]
+OLD = b"<span>Guanlan v1.2.2</span>"
+NEW = b"<span>Guanlan v1.2.3</span>"
 
 
-def test_signed_params_keeps_secret_out_of_request_values():
-    params = cloud_assistant.signed_params(
-        "RunCommand",
-        {"RegionId": "cn-hangzhou", "InstanceId.1": "i-example"},
-        "test-access-key",
-        "test-secret",
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    monkeypatch.setattr(web, "ROOT", tmp_path)
+    git("init", "-b", "main")
+    git("config", "user.name", "test")
+    git("config", "user.email", "test@example.invalid")
+    git("config", "commit.gpgsign", "false")
+    git("config", "tag.gpgsign", "false")
+    (tmp_path / "website/assets").mkdir(parents=True)
+    (tmp_path / "website/index.html").write_bytes(NEW)
+    (tmp_path / "website/assets/x.png").write_bytes(b"\x00\xff")
+    git("add", "website")
+    git("commit", "-m", "test")
+    git("tag", "-a", "v1.2.3", "-m", "release")
+    git("remote", "add", "origin", str(tmp_path))
+    monkeypatch.setenv("GUANLAN_RELEASE_REMOTE", "origin")
+    return tmp_path
+
+
+def test_tag_archive_ignores_worktree_and_requires_remote_main(site):
+    (site / "website/index.html").write_bytes(b"unreleased")
+    (site / "website/preview.png").write_bytes(b"secret")
+    assert web.tagged_site("1.2.3", publishing=True)[1] == {
+        "index.html": NEW,
+        "assets/x.png": b"\x00\xff",
+    }
+    web.git("commit", "-am", "changed")
+    with pytest.raises(web.SiteError, match="same commit"):
+        web.tagged_site("1.2.3", publishing=True)
+    with pytest.raises(web.SiteError):
+        web.tagged_site("6.6.6")
+
+
+@pytest.mark.parametrize("version", ["v1.2.3", "1.2", "1.2.3;echo x", "1.2.3\nx"])
+def test_bad_versions_never_reach_git_or_ssh(version):
+    with pytest.raises(web.SiteError):
+        web.tagged_site(version)
+
+
+def test_cloud_and_raw_target_entrypoints_fail_closed():
+    for cmd in (
+        [sys.executable, "scripts/deploy_website_cloud_assistant.py", "--version", "1.2.3"],
+        ["bash", "scripts/deploy_website_ecs.sh", "someone@invalid.example"],
+        ["bash", "scripts/deploy_website_ecs.sh"],
+    ):
+        result = subprocess.run(cmd, cwd=ROOT, capture_output=True)
+        assert result.returncode != 0
+
+
+def test_no_ssh_on_verify_and_binary_asset_mismatch_is_fatal(site, monkeypatch):
+    monkeypatch.setattr(web, "ssh_command", lambda: pytest.fail("unexpected ssh"))
+    monkeypatch.setattr(sys, "argv", ["website_release", "--verify", "--version", "1.2.3"])
+    pages = {base: NEW for base in web.SITES}
+    pages.update({base + "assets/x.png": b"\x00\xff" for base in web.SITES})
+    monkeypatch.setattr(web, "fetch", lambda url: (200, pages[url]))
+    assert web.main() == 0
+    pages[web.SITES[1] + "assets/x.png"] = b"\x00\xef"
+    assert web.main() == 1
+
+
+@pytest.mark.parametrize("status,body", [(301, OLD), (200, NEW), (200, b"login"), (0, b"")])
+def test_public_disagreement_blocks_write(status, body, monkeypatch):
+    monkeypatch.setattr(
+        web, "fetch", lambda url: (200, OLD) if url == web.SITES[0] else (status, body)
     )
-
-    assert params["Action"] == "RunCommand"
-    assert params["SignatureMethod"] == "HMAC-SHA1"
-    assert params["SignatureVersion"] == "1.0"
-    assert params["AccessKeyId"] == "test-access-key"
-    assert "test-secret" not in params.values()
-    assert params["Signature"]
+    with pytest.raises(web.SiteError):
+        web.public_baseline("1.2.3")
 
 
-def test_deployment_script_is_tagged_atomic_and_rolls_back():
-    script = cloud_assistant.deployment_script("0.8.2")
-
-    assert "refs/tags/v${version}.tar.gz" in script
-    assert "Guanlan v${version}" in script
-    assert "previous=" in script
-    assert "if ! systemctl reload nginx; then" in script
-    assert 'ln -sfn "$previous" "$current"' in script
-    assert "curl -fsS --connect-timeout 8 http://127.0.0.1/" in script
-
-
-@pytest.mark.parametrize("version", ["0.8", "v0.8.2", "0.8.2;rm -rf /", "0.8.2\nwhoami"])
-def test_deployment_script_rejects_non_release_versions(version):
-    with pytest.raises(cloud_assistant.CloudAssistantError):
-        cloud_assistant.deployment_script(version)
-
-
-def test_missing_credentials_fail_before_any_api_call(monkeypatch):
-    monkeypatch.delenv("GUANLAN_ALIYUN_ACCESS_KEY_ID", raising=False)
-    monkeypatch.delenv("GUANLAN_ALIYUN_ACCESS_KEY_SECRET", raising=False)
-
-    with pytest.raises(cloud_assistant.CloudAssistantError, match="GUANLAN_ALIYUN_ACCESS_KEY_ID"):
-        cloud_assistant.deploy("0.8.2", timeout_seconds=30)
+def test_wrong_host_missing_profile_and_downgrade_are_rejected(site, monkeypatch):
+    with pytest.raises(web.SiteError):
+        web.ssh_command()
+    web.git("config", "--local", "guanlan.websiteSSH", "alias")
+    web.git("config", "--local", "guanlan.websiteHostSHA256", web.digest(b"correct:22"))
+    monkeypatch.setattr(
+        web,
+        "git",
+        lambda *args: b"alias" if args[-1].endswith("SSH") else web.digest(b"correct:22").encode(),
+    )
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=b"hostname obsolete\nport 22\n"),
+    )
+    with pytest.raises(web.SiteError, match="pin"):
+        web.ssh_command()
+    monkeypatch.setattr(web, "fetch", lambda url: (200, NEW))
+    with pytest.raises(web.SiteError, match="downgrade"):
+        web.public_baseline("1.2.2")
 
 
-def test_api_request_uses_system_curl_for_a_local_python_tls_error(monkeypatch):
-    def raise_tls_error(*_args, **_kwargs):
-        raise urllib.error.URLError(ssl.SSLCertVerificationError("local CA unavailable"))
+def test_public_retry_never_redeploys(site, monkeypatch):
+    monkeypatch.setattr(
+        sys, "argv", ["website_release", "--deploy", "--version", "1.2.3", "--timeout", "1"]
+    )
+    monkeypatch.setattr(web.time, "sleep", lambda _: None)
+    calls = []
+    monkeypatch.setattr(web, "origin", lambda *args: calls.append("origin"))
+    real_checks = web.public_checks
 
-    monkeypatch.setattr(cloud_assistant.urllib.request, "urlopen", raise_tls_error)
-    monkeypatch.setattr(cloud_assistant, "curl_get", lambda _url: '{"InvokeId":"t-example"}')
+    def checks(files):
+        calls.append("check")
+        return real_checks(files)
 
-    payload = cloud_assistant.api_request("https://ecs.aliyuncs.com/", {"Action": "RunCommand"})
-
-    assert payload == {"InvokeId": "t-example"}
-
-
-def test_deploy_submits_tagged_command_and_polls_until_success(monkeypatch, capsys):
-    monkeypatch.setenv("GUANLAN_ALIYUN_ACCESS_KEY_ID", "test-access-key")
-    monkeypatch.setenv("GUANLAN_ALIYUN_ACCESS_KEY_SECRET", "test-access-secret")
-    requests = []
-
-    def fake_api_request(_endpoint, params):
-        requests.append(params)
-        if params["Action"] == "RunCommand":
-            return {"InvokeId": "t-example"}
-        return {
-            "Invocations": {
-                "Invocation": [{"InvocationStatus": "Success", "ExitCode": "0"}]
-            }
-        }
-
-    monkeypatch.setattr(cloud_assistant, "api_request", fake_api_request)
-    monkeypatch.setattr(cloud_assistant.time, "sleep", lambda _seconds: None)
-
-    cloud_assistant.deploy("0.8.2", timeout_seconds=30)
-
-    run_command, describe = requests
-    assert run_command["Action"] == "RunCommand"
-    assert run_command["InstanceId.1"] == cloud_assistant.DEFAULT_INSTANCE_ID
-    decoded_script = cloud_assistant.base64.b64decode(run_command["CommandContent"]).decode("utf-8")
-    assert "refs/tags/v${version}.tar.gz" in decoded_script
-    assert describe["Action"] == "DescribeInvocations"
-    assert describe["InvokeId"] == "t-example"
-    assert "website deployment completed via Cloud Assistant" in capsys.readouterr().out
+    monkeypatch.setattr(web, "public_checks", checks)
+    monkeypatch.setattr(
+        web,
+        "fetch",
+        lambda url: (
+            200,
+            b"stale" if len(calls) == 2 else (NEW if url.endswith("/") else b"\x00\xff"),
+        ),
+    )
+    assert web.main() == 0
+    assert calls == ["origin", "check", "check"]
 
 
-def test_deploy_reports_failed_command_status_without_printing_signed_request(monkeypatch):
-    monkeypatch.setenv("GUANLAN_ALIYUN_ACCESS_KEY_ID", "test-access-key")
-    monkeypatch.setenv("GUANLAN_ALIYUN_ACCESS_KEY_SECRET", "test-access-secret")
+@pytest.fixture
+def origin(site, monkeypatch):
+    base = site / "origin"
+    previous = base / "releases/previous"
+    previous.mkdir(parents=True)
+    (previous / "index.html").write_bytes(OLD)
+    (base / "current").symlink_to(previous)
+    tools = site / "bin"
+    tools.mkdir()
 
-    def fake_api_request(_endpoint, params):
-        if params["Action"] == "RunCommand":
-            return {"InvokeId": "t-example"}
-        return {
-            "Invocations": {
-                "Invocation": [
-                    {
-                        "InvocationStatus": "Failed",
-                        "ExitCode": "1",
-                        "Output": "nginx configuration check failed",
-                    }
-                ]
-            }
-        }
+    def tool(name, code):
+        path = tools / name
+        path.write_text("#!/usr/bin/env bash\nset -eu\n" + code)
+        path.chmod(0o755)
 
-    monkeypatch.setattr(cloud_assistant, "api_request", fake_api_request)
-    monkeypatch.setattr(cloud_assistant.time, "sleep", lambda _seconds: None)
+    tool(
+        "curl",
+        """
+url="${!#}"
+[[ "$*" == *"--resolve "*":443:127.0.0.1"* ]]
+case "$url" in
+  https://www.guanlan.xin/assets/x.png) if [[ "$FAIL" = asset ]]; then printf stale200; exit; fi ;;
+  https://www.guanlan.xin/) if [[ "$FAIL" = before ]]; then printf wrong200; exit; fi ;;
+esac
+file="$(echo "$url" | cut -d/ -f4-)"
+cat "current/${file:-index.html}"
+printf 200
+""",
+    )
+    if sys.platform == "darwin":
+        tool(
+            "mv",
+            """test "$1" = -Tf
+exec python3 -c 'import os,sys; os.replace(*sys.argv[1:])' "$2" "$3"
+""",
+        )
+        tool("sha256sum", 'exec shasum -a 256 "$@"\n')
+        tool("flock", 'test "$1" = -n && test "$2" = 9\n')
+    monkeypatch.setenv("PATH", f"{tools}:{os.environ['PATH']}")
+    script = (ROOT / "scripts/website_origin.sh").read_text()
+    assert script.count("cd /var/www/guanlan-site") == 1
+    script = script.replace("cd /var/www/guanlan-site", "cd " + shlex.quote(str(base)))
+    (site / "scripts").mkdir()
+    (site / "scripts/website_origin.sh").write_text(script)
+    monkeypatch.setattr(web, "ssh_command", lambda: ["bash", "-c"])
+    monkeypatch.setattr(web, "fetch", lambda url: (200, (base / "current/index.html").read_bytes()))
+    monkeypatch.setenv("FAIL", "")
+    return base
 
-    with pytest.raises(cloud_assistant.CloudAssistantError, match="status=Failed, exit_code=1") as exc:
-        cloud_assistant.deploy("0.8.2", timeout_seconds=30)
 
-    assert "test-access-secret" not in str(exc.value)
+def test_real_origin_preflight_atomic_switch_and_repeat(origin):
+    current = origin / "current"
+    web.origin("1.2.3")
+    assert len(list((origin / "releases").iterdir())) == 1
+    archive, files = web.tagged_site("1.2.3")
+    web.origin("1.2.3", archive, files)
+    assert (current / "index.html").read_bytes() == NEW
+    assert (origin / "releases/previous/index.html").read_bytes() == OLD
+    web.origin("1.2.3", archive, files)
+    assert len(list((origin / "releases").iterdir())) == 2
+
+
+@pytest.mark.parametrize("fault", ["before", "baseline", "corrupt", "asset"])
+def test_origin_failure_never_leaves_bad_release_active(origin, monkeypatch, fault):
+    monkeypatch.setenv("FAIL", fault)
+    archive, files = web.tagged_site("1.2.3")
+    if fault == "corrupt":
+        files["assets/x.png"] = b"wrong checksum"
+    if fault == "baseline":
+        monkeypatch.setattr(web, "fetch", lambda url: (200, NEW))
+    with pytest.raises(web.SiteError, match="restored" if fault == "asset" else "failed"):
+        web.origin("1.2.3", archive, files)
+    assert (origin / "current").resolve() == origin / "releases/previous"
+    if fault in {"before", "baseline"}:
+        assert len(list((origin / "releases").iterdir())) == 1
+
+
+@pytest.mark.parametrize("name", ["SOURCE_ONLY", "SITE_URL", "SITE_URLS", "SOURCE_SITE_URL"])
+def test_legacy_site_settings_fail_before_any_connection(monkeypatch, name):
+    monkeypatch.setenv("GUANLAN_RELEASE_" + name, "1")
+    monkeypatch.setattr(sys, "argv", ["website_release", "--preflight", "--version", "1.2.3"])
+    monkeypatch.setattr(web, "origin", lambda *args: pytest.fail("attempted connection"))
+    assert web.main() == 1
+
+
+def test_empty_ssh_success_is_not_a_preflight_pass(monkeypatch):
+    monkeypatch.setattr(web, "ssh_command", lambda: ["true"])
+    monkeypatch.setattr(web, "fetch", lambda url: (200, OLD))
+    with pytest.raises(web.SiteError, match="failed"):
+        web.origin("1.2.3")
+
+
+def test_publish_refuses_unverified_origin_before_push(tmp_path):
+    # Execute the real release entrypoint with no network and a recording git stub.
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (tmp_path / "pyproject.toml").write_text('version = "1.2.3"\n')
+
+    def executable(name, code):
+        path = scripts / name
+        path.write_text("#!/bin/bash\nset -eu\n" + code)
+        path.chmod(0o755)
+
+    executable("release_gate.sh", "exit 0\n")
+    executable(
+        "git",
+        """
+printf '%s\\n' "$*" >> git.log
+case "$1" in
+  branch) echo main ;;
+  diff) exit 0 ;;
+  rev-parse|ls-remote) exit 1 ;;
+  *) exit 42 ;;
+esac
+""",
+    )
+    executable(
+        "deploy_website_ecs.sh",
+        'echo "$*" > site.log\nexit 37\n',
+    )
+    (scripts / "publish_release.sh").write_bytes((ROOT / "scripts/publish_release.sh").read_bytes())
+    result = subprocess.run(
+        ["/bin/bash", "scripts/publish_release.sh"],
+        cwd=tmp_path,
+        env={"PATH": f"{scripts}:/usr/bin:/bin"},
+        capture_output=True,
+    )
+    assert result.returncode == 37
+    assert (tmp_path / "site.log").read_text().strip() == "--preflight --version 1.2.3"
+    assert "push" not in (tmp_path / "git.log").read_text()

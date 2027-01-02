@@ -19,7 +19,7 @@
 | 配置、Token、Cookie | `~/.guanlan/` |
 | 可选工具和脚本 | `~/.guanlan/tools/` |
 | 临时文件 | `/tmp/` |
-| Agent skill | `~/.agents/skills/guanlan/`、`~/.claude/skills/guanlan/`、`~/.openclaw/skills/guanlan/` |
+| [Agent Skills](../skills/README.md) | 在 `~/.agents/skills/`、`~/.claude/skills/` 或 `~/.openclaw/skills/` 下各用独立的 `guanlan/`、`brand-guanlan/` 目录 |
 
 ## 基础安装
 
@@ -197,11 +197,17 @@ guanlan configure proxy http://user:pass@host:port
 guanlan configure groq-key gsk_xxxxx
 ```
 
-安装 Agent skill：
+### 安装 Agent Skill（可选）
+
+通用搜索用 `guanlan`，品牌传播用 `brand-guanlan`。先看 `guanlan skill --help`。帮助没有 `--name` 时，按[独立包安装指南](../skills/README.md)操作。支持选择时按需执行下列命令，默认只装通用版。
 
 ```bash
+guanlan skill --list
 guanlan skill --install
+guanlan skill --install --name brand-guanlan
 ```
+
+CLI 会更新已存在的各个 Agent 技能目录。仅希望修改一个客户端时用独立包。
 
 ## MCP 安装（可选）
 
@@ -263,4 +269,6 @@ scripts/release_smoke.sh
 | `guanlan doctor --trace` | 显示诊断路径。 |
 | `guanlan profile set china` | 使用中文场景画像。 |
 | `guanlan configure --from-browser chrome` | 显式读取浏览器 Cookie。 |
-| `guanlan skill --install` | 安装 Agent skill。 |
+| `guanlan skill --help` | 检查当前 CLI 是否支持 `--name`。旧版请直接用 [Skill 独立包](../skills/README.md)。 |
+| `guanlan skill --install` | 安装随 CLI 提供的通用搜索 Skill。 |
+| `guanlan skill --install --name brand-guanlan` | 支持 `--name` 时单独安装品牌传播 Skill。 |

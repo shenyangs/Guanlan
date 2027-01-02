@@ -22,19 +22,17 @@ Guanlan は、AI エージェント向けの CLI-first な中国語インター�
 ## 現在安定して使える能力
 
 - 中国語インターネットに合わせた公開検索、source card、evidence role、品質スコア、広めのデフォルト候補池。
-- URL 読み取り：Jina Reader 優先、直接 HTML fallback、品質レポート、strict mode、batch、cache、snapshot。
+- `guanlan read URL --question "適用条件" --format json` で原文の該当行と表の見出しを確認できます。元のページに直接アクセスする場合は `--backend direct --no-fallback-search` を追加します。
 - `hotnews` による中国語ホットリストと trend clustering。失敗源や stale cache も明示。
 - `research`、`compare`、`timeline`、`dossier` による証拠パケット、比較、時間線、対象档案。
 - ローカル archive / RAG ブリッジ：SQLite/FTS、ingest audit、prompt-ready context、Wiki export、LangChain/LlamaIndex/OpenWebUI pack。
 - Agent 連携：CLI-first、任意の MCP、任意のローカル read-only HTTP service、ローカルモデル向け prompt/context。
 
-## v0.4.1 の検索安定化
+## 目的に合わせて Skill を選ぶ
 
-- Query guard：無意味な入力やキーボード乱打は検索前に拒否し、ランダムなページではなく diagnostics を返します。
-- Query rewrite：短い事実型 query、短い口碑/購買 query、長すぎる query を保守的に拡張または圧縮します。
-- Recovery search：DuckDuckGo fallback と multi-entity fan-out で、空結果や「最初の対象だけ」の結果を減らします。
-- Agent workflow plan：品質サマリーが `2-step`、`3-step`、`4-step` のどれで進むべきかを説明します。
-- JSON 空結果でも `diagnostics` を返せるため、Agent は「検索失敗」ではなく「query の書き直しが必要」と報告できます。
+[一般検索](../skills/guanlan/SKILL_en.md)では、ウェブ検索、ページの保存と閲覧、ページ内検索、リンクの追跡、論文検索、画像検索、PDF のスクリーンショットに対応します。[ブランド広報](../skills/brand-guanlan/SKILL.md)は、日報、評判の調査、危機対応の時系列、広告表現の検証、競合比較、キャンペーン企画、継続監視に使います。
+
+[ダウンロードと導入方法](../skills/README.md)を参照してください。`--name` の対応状況は `guanlan skill --help` で確認できます。一般検索の案内は中国語と英語、詳細資料とブランド広報は中国語です。
 
 ## 主要コマンド
 

@@ -125,7 +125,7 @@ def main():
 
     parser = argparse.ArgumentParser(
         prog="guanlan",
-        description="Give your AI Agent eyes to see the entire internet",
+        description="Search the Chinese web and verify original sources",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="Show debug logs")
     parser.add_argument("--version", action="version", version=f"观澜 / Guanlan v{__version__}")
@@ -208,19 +208,24 @@ def main():
     p_profile.add_argument("value", nargs="?", help="Profile value: global, china, english, or hybrid")
 
     # ── uninstall ──
-    p_uninstall = sub.add_parser("uninstall", help="Remove all 观澜 / Guanlan config, tokens, and skill files")
+    p_uninstall = sub.add_parser("uninstall", help="Remove Guanlan config, general skill files and managed MCP entries")
     p_uninstall.add_argument("--dry-run", action="store_true",
                              help="Show what would be removed without making any changes")
     p_uninstall.add_argument("--keep-config", action="store_true",
-                             help="Remove skill files only, keep ~/.guanlan/ config and tokens")
+                             help="Keep ~/.guanlan/ config and tokens")
 
     # ── skill ──
+    from guanlan.skill_assets import SKILLS
+
     p_skill = sub.add_parser("skill", help="Manage agent skill registration")
     p_skill_group = p_skill.add_mutually_exclusive_group(required=True)
+    p_skill.add_argument("--name", choices=tuple(SKILLS), default="guanlan",
+                         help="Choose one skill (default: guanlan, general search)")
+    p_skill_group.add_argument("--list", action="store_true", help="List bundled skills")
     p_skill_group.add_argument("--install", action="store_true",
-                               help="Install SKILL.md to agent skill directories")
+                               help="Install or refresh the selected skill")
     p_skill_group.add_argument("--uninstall", action="store_true",
-                               help="Remove SKILL.md from agent skill directories")
+                               help="Remove the selected skill files")
 
     # ── format ──
     p_format = sub.add_parser("format", help="Clean and format platform API output")

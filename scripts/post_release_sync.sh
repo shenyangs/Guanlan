@@ -11,12 +11,6 @@ RELEASE_WORKFLOW_PATH="${GUANLAN_RELEASE_WORKFLOW_PATH:-release-pypi.yml}"
 PYPI_PACKAGE="${GUANLAN_PYPI_PACKAGE:-guanlan}"
 TAP_REPO="${GUANLAN_HOMEBREW_TAP_REPO:-shenyangs/homebrew-tap}"
 TAP_FORMULA_PATH="${GUANLAN_HOMEBREW_FORMULA_PATH:-Formula/guanlan.rb}"
-SOURCE_SITE_URL="${GUANLAN_RELEASE_SOURCE_SITE_URL:-http://101.37.70.222/}"
-if [ "${GUANLAN_RELEASE_SOURCE_ONLY:-0}" = "1" ]; then
-  SITE_URLS="${GUANLAN_RELEASE_SITE_URLS:-$SOURCE_SITE_URL}"
-else
-  SITE_URLS="${GUANLAN_RELEASE_SITE_URLS:-https://guanlan.xin/ https://www.guanlan.xin/ $SOURCE_SITE_URL}"
-fi
 SYNC_TIMEOUT_SECONDS="${GUANLAN_SYNC_TIMEOUT_SECONDS:-1500}"
 SYNC_INTERVAL_SECONDS="${GUANLAN_SYNC_INTERVAL_SECONDS:-15}"
 SKIP_DIST_WAIT="${GUANLAN_SYNC_SKIP_DISTRIBUTION_WAIT:-0}"
@@ -167,58 +161,6 @@ check_homebrew_tap_release() {
   curl -fsSL --max-time 12 "$formula_url" | grep -q "guanlan-${VERSION}\.tar\.gz"
 }
 
-_site_is_source() {
-  local url="$1"
-  [ "$url" = "$SOURCE_SITE_URL" ] || [ "$url" = "${SOURCE_SITE_URL%/}" ]
-}
-
-check_website_release() {
-  local url body ok_any source_ok public_failures
-  ok_any=0
-  source_ok=0
-  public_failures=()
-  for url in $SITE_URLS; do
-    if body="$(curl -fsSL --max-time 12 -H "Cache-Control: no-cache" "$url" 2>/dev/null)"; then
-      if printf '%s' "$body" | grep -q "Guanlan v${VERSION}"; then
-        ok_any=1
-        if _site_is_source "$url"; then
-          source_ok=1
-        fi
-        continue
-      fi
-      public_failures+=("$url:old_or_block_page")
-    else
-      public_failures+=("$url:request_failed")
-    fi
-  done
-  if [ "${GUANLAN_RELEASE_SOURCE_ONLY:-0}" = "1" ]; then
-    [ "$ok_any" = "1" ]
-    return
-  fi
-  if [ "${#public_failures[@]}" -gt 0 ]; then
-    if [ "$source_ok" = "1" ]; then
-      echo "source_deployed_but_public_site_blocked: ${public_failures[*]}" >&2
-    else
-      echo "public_site_not_ready: ${public_failures[*]}" >&2
-    fi
-    return 1
-  fi
-  return 0
-}
-
-deploy_website_if_needed() {
-  if [ "$DEPLOY_WEBSITE" != "1" ]; then
-    echo "[sync] website deploy skipped (GUANLAN_RELEASE_DEPLOY_WEBSITE=$DEPLOY_WEBSITE)"
-    return 0
-  fi
-  if [ -x "scripts/deploy_website_ecs.sh" ]; then
-    echo "[sync] deploying website..."
-    scripts/deploy_website_ecs.sh
-    return 0
-  fi
-  echo "[sync] website deploy script not found, skip deploy."
-}
-
 uv_tool_bin_path() {
   local tool_dir
   tool_dir="$(uv tool dir 2>/dev/null || true)"
@@ -321,6 +263,9 @@ verify_installed_read() {
 }
 
 require_tools
+if [ "${GUANLAN_RELEASE_SOURCE_ONLY:-0}" = 1 ] || [ -n "${GUANLAN_RELEASE_SOURCE_SITE_URL:-}${GUANLAN_RELEASE_SITE_URLS:-}${GUANLAN_RELEASE_SITE_URL:-}" ]; then
+  fail "source-only and custom website targets are unsupported"
+fi
 
 if [ "$SKIP_DIST_WAIT" != "1" ]; then
   echo "[sync] waiting for release workflow/PyPI/Homebrew..."
@@ -334,19 +279,21 @@ fi
 if [ "$SKIP_WEBSITE" = "1" ]; then
   echo "[sync] website deploy and version checks skipped (GUANLAN_RELEASE_SKIP_WEBSITE=1)"
 else
-  deploy_website_if_needed
-  wait_for_condition "website public surfaces version ${VERSION}" "check_website_release"
+  mode=--verify
+  if [ "$DEPLOY_WEBSITE" = "1" ]; then
+    mode=--deploy
+  fi
+  # Retries run inside the public verifier and never repeat the write.
+  scripts/deploy_website_ecs.sh "$mode" --version "$VERSION" \
+    --timeout "$SYNC_TIMEOUT_SECONDS" --interval "$SYNC_INTERVAL_SECONDS"
 fi
 sync_local_installs
 verify_local_entrypoints
 verify_installed_read
 
-if [ "${GUANLAN_RELEASE_SOURCE_ONLY:-0}" = "1" ]; then
-  echo "release incomplete: source-only website validation used (GUANLAN_RELEASE_SOURCE_ONLY=1)"
-else
-  echo "post-release sync ok"
+if [ "$SKIP_WEBSITE" = "1" ]; then
+  fail "release incomplete: website was excluded"
 fi
+echo "post-release sync ok"
 echo "version=$VERSION"
 echo "tag=$TAG"
-echo "site_urls=$SITE_URLS"
-echo "website_skipped=$SKIP_WEBSITE"

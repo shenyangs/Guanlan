@@ -78,15 +78,17 @@ def test_homebrew_old_formula_is_stale():
     assert result["actual"] == "0.7.6"
 
 
-def test_website_source_ok_public_blocked_is_incomplete():
-    def fake_fetch(url: str) -> ds.HttpResponse:
-        if url == "http://101.37.70.222/":
-            return _resp("<span>Guanlan v0.7.7</span>")
-        return _resp("备案 non-compliance ICP", ok=False, status=403, error="HTTP 403")
-
-    result = ds.check_websites("0.7.7", fetch=fake_fetch)
-
-    assert result["status"] == "source_deployed_but_public_site_blocked"
+def test_website_one_public_host_blocked_is_incomplete(monkeypatch):
+    web = ds.website_release
+    monkeypatch.setattr(web, "tagged_site", lambda version: (b"", {"index.html": b"ok"}))
+    monkeypatch.setattr(
+        web, "fetch", lambda url: (200, b"ok") if url == web.SITES[0] else (403, b"ICP")
+    )
+    result = ds.check_websites("0.7.7")
+    assert result["status"] == "incomplete"
+    assert {item["url"] for item in result["entries"]} == {
+        "https://guanlan.xin/", "https://www.guanlan.xin/",
+    }
     assert {item["status"] for item in result["entries"]} == {"blocked_icp", "ok"}
 
 

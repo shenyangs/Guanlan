@@ -6,7 +6,7 @@
 
 Positioning: source router + webpage reader + hotnews/feeds observer + evidence packet builder + local archive/RAG bridge, with explicit authorization boundaries.
 
-License: MIT | Current version: 0.5.10 | Stage: Alpha
+MIT · Alpha · Check `pyproject.toml` for the checkout, `guanlan version` for the installed CLI and [GitHub Releases](https://github.com/shenyangs/Guanlan/releases/latest) for the latest release.
 
 ## Durable Memory Surfaces
 
@@ -15,17 +15,19 @@ Before changing Agent behavior, MCP tools, workflows, browser-assisted evidence,
 - `AGENTS.md`
 - `docs/agent-playbook.md`
 - `docs/agent-usage.md`
-- `guanlan/skill/SKILL.md`
+- `skills/guanlan/SKILL.md`
+- `skills/brand-guanlan/SKILL.md`
 
 These files define how downstream agents should actually operate Guanlan.
 
 ## Development Commands
 
 ```bash
-uv sync --all-extras --dev
+uv sync --extra dev
 uv run guanlan version
 uv run ruff check guanlan tests
 uv run pytest
+python3 scripts/package_skills.py --check
 scripts/pre_release_status.sh
 ```
 
@@ -51,7 +53,7 @@ scripts/release_gate.sh
 - `guanlan/archive.py` — local SQLite archive, quality audit, RAG/Wiki export, browser-note ingest
 - `guanlan/hotnews.py` / `guanlan/feeds.py` — hotnews, RSS, and trend observation
 - `guanlan/integrations/mcp_server.py` — MCP integration
-- `guanlan/skill/` — packaged Agent skill surfaces
+- [`skills/`](skills/README.md) — `guanlan` for public search and `brand-guanlan` for communications teams. Rebuild downloads with `python3 scripts/package_skills.py` after edits.
 - `docs/` — public docs and agent playbooks
 - `tests/` — unit, contract, regression, robustness, CLI, MCP, and release smoke tests
 

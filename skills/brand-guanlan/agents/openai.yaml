@@ -1,0 +1,4 @@
+interface:
+  display_name: "观澜 · 品牌传播"
+  short_description: "核对品牌口碑、危机回应与竞品主张，制作带原文依据和行动建议的简报"
+  default_prompt: "请用 $brand-guanlan 复核这个品牌近期的公开动态，分开列出已确认的事实、样本和待核实事项，给出下一步建议与原文链接。"

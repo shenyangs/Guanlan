@@ -38,6 +38,14 @@ if git ls-remote --exit-code --tags "$REMOTE" "$tag" >/dev/null 2>&1; then
   fail "remote tag already exists: $tag"
 fi
 
+# Fail before a public push if we cannot identify the production site.
+if [ "${GUANLAN_RELEASE_SOURCE_ONLY:-0}" = 1 ] || [ -n "${GUANLAN_RELEASE_SOURCE_SITE_URL:-}${GUANLAN_RELEASE_SITE_URLS:-}${GUANLAN_RELEASE_SITE_URL:-}" ]; then
+  fail "source-only and custom website targets are unsupported"
+fi
+if [ "$SKIP_SYNC" != 1 ] && [ "${GUANLAN_RELEASE_SKIP_WEBSITE:-0}" != 1 ] && [ "${GUANLAN_RELEASE_DEPLOY_WEBSITE:-1}" = 1 ]; then
+  [ "$BRANCH" = main ] || fail "website releases require main"
+  scripts/deploy_website_ecs.sh --preflight --version "$VERSION"
+fi
 git push "$REMOTE" "HEAD:$BRANCH"
 release_sha="$(git rev-parse HEAD)"
 python3 scripts/wait_release_preflight.py \
@@ -55,7 +63,7 @@ branch=$BRANCH
 tag=$tag
 release incomplete: GUANLAN_RELEASE_SKIP_SYNC=1
 EOF
-  exit 0
+  exit 1
 else
   scripts/post_release_sync.sh "$VERSION"
 fi

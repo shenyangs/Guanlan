@@ -4,6 +4,10 @@
 
 开始前先记住三份长期记忆文档：[docs/agent-playbook.md](agent-playbook.md)、[Agent 执行预算与数值规范](agent-execution-budget.md) 和 [AGENTS.md](../AGENTS.md)。它们分别管理工作流、调用数值边界和仓库级强规则。
 
+## 选择 Skill
+
+根据交付目标选择。查询品牌官网、参数或新闻，用[通用搜索 guanlan](../skills/guanlan/SKILL.md)。品牌团队需要日报、危机时间线、竞品分析、口碑追踪或对外口径审查时，用[品牌传播 brand-guanlan](../skills/brand-guanlan/SKILL.md)。已有日报 JSON 可用[离线检查脚本](../skills/brand-guanlan/references/evidence-review.md)核对日期、重复稿件和引文位置。安装与更新见 [Skills 目录](../skills/README.md)。
+
 ## 核心定位
 
 观澜优先服务这些任务：

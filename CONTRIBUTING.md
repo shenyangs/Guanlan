@@ -5,9 +5,9 @@
 ## 开发环境
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/Guanlan.git
+git clone https://github.com/shenyangs/Guanlan.git
 cd Guanlan
-uv sync --all-extras --dev
+uv sync --extra dev
 uv run guanlan version
 ```
 
@@ -64,9 +64,12 @@ guanlan eval benchmark
 - `AGENTS.md`
 - `docs/agent-playbook.md`
 - `docs/agent-usage.md`
-- `guanlan/skill/SKILL.md`
+- `skills/guanlan/SKILL.md`
+- `skills/brand-guanlan/SKILL.md`
 - `README.md`
 - `llms.txt`
+
+修改 [Agent Skills](skills/README.md) 后，执行 `python3 scripts/package_skills.py` 重新生成独立下载包。用 `python3 scripts/package_skills.py --check` 核对内容与权限。请同时测试全新安装、单独更新、语言切换和另一套 Skill 的保留情况。
 
 涉及安装、版本、发布、凭据或安全边界时，也要检查：
 

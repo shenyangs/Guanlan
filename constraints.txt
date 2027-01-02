@@ -1,25 +1,35 @@
-# 观澜 / Guanlan tested dependency set
-# Usage:
-#   pip install -c constraints.txt -e .[dev]
-# This file pins the top-level runtime/dev packages used by the local lockfile.
+# Direct dependencies from uv.lock. Optional packages are constrained only when requested.
+# Usage: python -m pip install -c constraints.txt -e ".[dev]"
 
+# Runtime
 requests==2.33.1
+httpx==0.28.1
 feedparser==6.0.12
-python-dotenv==1.2.1
+python-dotenv==1.2.2
 loguru==0.7.3
-PyYAML==6.0.3
+pyyaml==6.0.3
 rich==14.3.3
-yt-dlp==2025.5.22
+yt-dlp==2026.3.17
+beautifulsoup4==4.14.3
+selectolax==1.0.2
+pypdfium2==5.16.1
+Pillow==12.2.0
+pypdf==6.16.1
+jieba==0.42.1
+pypinyin==0.56.0
+opencc-python-reimplemented==0.1.7
 
-pytest==8.0.0
-ruff==0.15.1
+# Development
+pytest==9.0.2
+ruff==0.15.8
 mypy==1.19.1
 types-requests==2.33.0.20260327
 types-PyYAML==6.0.12.20250915
+mcp==1.26.0
+tomli==2.4.1
 
-# Optional extras are constrained here only when installed.
+# Optional integrations
 playwright==1.58.0
 browser-cookie3==0.20.1
-mcp==1.26.0
 wechatsogou==4.5.4
 Werkzeug==0.16.1

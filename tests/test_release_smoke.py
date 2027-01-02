@@ -74,11 +74,10 @@ def test_post_release_sync_script_handles_github_rate_limit_and_uv_version_verif
     assert "verify_installed_read" in script
     assert 'guanlan read "https://example.com/"' in script
     assert "--max-chars 2000" not in script
-    assert "https://guanlan.xin/" in script
-    assert "https://www.guanlan.xin/" in script
-    assert "http://101.37.70.222/" in script
-    assert "source_deployed_but_public_site_blocked" in script
-    assert "release incomplete: source-only website validation used" in script
+    assert "mode=--verify" in script and "mode=--deploy" in script
+    assert 'scripts/deploy_website_ecs.sh "$mode" --version "$VERSION"' in script
+    assert "source-only and custom website targets are unsupported" in script
+    assert "release incomplete: website was excluded" in script
     assert "GUANLAN_RELEASE_SKIP_WEBSITE" in script
     assert "website deploy and version checks skipped" in script
     assert "returned unknown version" in script
@@ -149,19 +148,13 @@ def test_release_workflow_runs_the_same_quality_gate_before_building():
     assert "name: quality-report" in workflow
 
 
-def test_deploy_script_validates_before_switching_and_can_restore_previous_release():
-    script = (ROOT / "scripts" / "deploy_website_ecs.sh").read_text(encoding="utf-8")
-
-    assert "ConnectTimeout=12" in script
-    assert "Cloud Assistant fallback" in script
-    assert "deploy_website_cloud_assistant.py" in script
-    assert "GUANLAN_ALIYUN_ACCESS_KEY_SECRET" in script
-    assert '"$ARCHIVE" "$TARGET":/tmp/guanlan-site.tar.gz || return 1' in script
-    assert "server-side deployment succeeded, but this machine could not probe the public IP" in script
-    assert "scripts/post_release_sync.sh ${VERSION}" in script
-    assert 'test -s "$release/index.html"' in script
-    assert "previous=" in script
-    assert "if ! systemctl reload nginx; then" in script
+def test_release_verifies_origin_before_main_push():
+    script = (ROOT / "scripts" / "publish_release.sh").read_text(encoding="utf-8")
+    assert script.index('scripts/deploy_website_ecs.sh --preflight') < script.index('git push')
+    for name in ("deploy_website_ecs.sh", "post_release_sync.sh", "distribution_status.py", "website_release.py"):
+        body = (ROOT / "scripts" / name).read_text(encoding="utf-8")
+        assert "101.37.70.222" not in body
+        assert "deploy_website_cloud_assistant.py" not in body
 
 
 def test_security_doc_supported_line_matches_current_minor():

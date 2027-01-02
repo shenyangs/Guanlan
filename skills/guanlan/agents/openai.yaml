@@ -1,0 +1,4 @@
+interface:
+  display_name: "观澜 · 通用搜索"
+  short_description: "检索中文网页、热点与论文，定位网页和 PDF 原文，核对出处与适用条件"
+  default_prompt: "请用 $guanlan 查找这个问题的可靠中文来源，核对原文并附上链接，说明仍未确认的部分。"

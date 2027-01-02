@@ -231,7 +231,7 @@ guanlan version
 guanlan doctor
 ```
 
-看到 `观澜 / Guanlan v0.11.1`，并且 `doctor` 通过基础自检，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.11.2`，并且 `doctor` 通过基础自检，就说明基础部署成功。
 
 如果 Homebrew 装出来的版本低于这里标注的版本，通常是 tap 或本地缓存滞后。先运行：
 
@@ -577,13 +577,15 @@ guanlan quality actions --channel github --channel bilibili --strict
 | `guanlan hotnews today --limit 80` | 拉取原生多源中文热榜。 |
 | `guanlan profile set china` | 切换到中文场景画像。 |
 | `guanlan configure --from-browser chrome` | 显式从浏览器提取支持平台的 Cookie。 |
-| `guanlan skill --install` | 将观澜使用说明安装到 Agent skills 目录。 |
+| `guanlan skill --help` | 检查当前 CLI 是否支持 `--name`。旧版请直接用 [Skill 独立包](../skills/README.md)。 |
+| `guanlan skill --install` | 安装随 CLI 提供的通用搜索 Skill。 |
+| `guanlan skill --install --name brand-guanlan` | 支持 `--name` 时单独安装品牌传播 Skill。 |
 
 工作流分流遵循“轻任务不打扰，重任务不偷懒”：简单官网、链接、事实查找继续走 `search/read`；政策、财经、安全、医疗、法律、复杂对比、时间线和档案类问题才升级到 `research/investigate/compare/timeline/dossier`。
 
 默认候选池从 `v0.1.10` 起按 Agent 研究场景放大：`search`、`research`、`archive search` 默认 80 条，`feeds` 默认 80 条，`hotnews` 默认 80 条且 MCP 最高 100 条，`read` 的搜索兜底默认 20 条。`v0.2.5` 增加 Coverage Guard，发版前会检查这些下限和关键证据字段，避免下游 Agent 因更新拿到的材料大面积变少。
 
-## 0.5.0 级上层工作流
+## 专题研究工作流
 
 `agent`、`workflow`、`investigate`、`sources`、`watch` 和 `eval suite` 是上层增强，不接管基础搜索。
 
@@ -1224,7 +1226,7 @@ Preset 会自动选择多组 scope 和平台定向站点。例如 `policy` 会�
 
 ## 给 Agent 的使用方式
 
-安装 skill 后，Agent 不需要记住每个平台的细节命令。用户可以直接说：
+安装[通用搜索 Skill](../skills/guanlan/SKILL.md)后可以用自然语言提问。品牌简报和对外口径审核另见[品牌传播工作流](../skills/brand-guanlan/references/brand-comms-workflows.md)。
 
 ```text
 查一下国内今天 AI 圈有什么热点。
@@ -1241,7 +1243,7 @@ Preset 会自动选择多组 scope 和平台定向站点。例如 `policy` 会�
 | 文档 | 内容 |
 | --- | --- |
 | [中文入口](README_zh.md) | 中文文档导航。 |
-| [更新日志](CHANGELOG.md) | 记录每个版本的能力变化、边界调整和下一步收口。 |
+| [更新日志](../CHANGELOG.md) | 记录每个版本的能力变化、边界调整和下一步收口。 |
 | [本地大模型联网指南](local-llm.md) | Ollama、LM Studio、Open WebUI 等无联网模型如何接入观澜。 |
 | [Agent 使用说明](agent-usage.md) | 给 AI Agent 的搜索、阅读、热榜和安全路由规则。 |
 | [Agent 输出契约](contract.md) | 给 Agent/MCP/HTTP/RAG 集成方看的稳定字段与边界承诺。 |

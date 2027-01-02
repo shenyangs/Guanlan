@@ -1,6 +1,6 @@
 [project]
 name = "guanlan"
-version = "0.11.1"
+version = "0.11.2"
 description = "Guanlan: a China-aware source and platform router for AI agents."
 readme = "README.md"
 license = {text = "MIT"}
@@ -77,6 +77,8 @@ build-backend = "hatchling.build"
 packages = ["guanlan"]
 
 [tool.hatch.build.targets.wheel.force-include]
+"skills/guanlan" = "guanlan/skill"
+"skills/brand-guanlan" = "guanlan/brand_skill"
 "scripts/release_gate.sh" = "guanlan/data/release_gate.sh"
 "NOTICE" = "NOTICE"
 "docs/SOURCE_ATTRIBUTION.md" = "docs/SOURCE_ATTRIBUTION.md"

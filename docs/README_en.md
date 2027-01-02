@@ -22,19 +22,17 @@ The canonical documentation is maintained in Chinese. This English page is a syn
 ## What Is Stable Now
 
 - Public web search with China-aware profiles, source classification, evidence roles, source cards, quality scoring, and default broad result pools.
-- URL reading with Jina Reader first, direct HTML fallback, quality reports, strict mode, batch reading, caching, and local snapshots.
+- Use `guanlan read URL --question "eligibility" --format json` to locate passages and table headers. Use `--backend direct --no-fallback-search` to check the original page directly.
 - Chinese hot lists and trend clustering via `hotnews`, including multi-source status and stale/cache signals.
 - Structured research workflows: `research`, `compare`, `timeline`, and `dossier` turn search results into evidence packets, comparisons, event timelines, and entity dossiers.
 - Local archive and RAG bridge: SQLite/FTS archive, ingest audit, prompt-ready context, wiki export, and LangChain/LlamaIndex/OpenWebUI packs.
 - Agent integration: CLI-first usage, optional MCP, optional local read-only HTTP service, and prompt/context commands for local models.
 
-## v0.4.1 Search Reliability Updates
+## Choose an Agent Skill
 
-- Query guard: meaningless or keyboard-mash queries are rejected before hitting search backends, with diagnostics instead of random pages.
-- Query rewrite: short factual queries, short reputation/ecommerce queries, and overlong queries are conservatively expanded or compressed.
-- Recovery search: DuckDuckGo fallback passes and multi-entity fan-out reduce empty or one-entity-only result sets.
-- Agent workflow plan: quality summaries now explain whether a task should follow a `2-step`, `3-step`, or `4-step` Guanlan workflow before falling back to generic web search.
-- Empty JSON results can include structured `diagnostics`, so agents can report “query needs rewriting” instead of “search failed”.
+[General search](../skills/guanlan/SKILL_en.md) covers web search, opening snapshots, finding text, following links, literature, images and PDF screenshots. [Brand communications](../skills/brand-guanlan/SKILL.md) covers briefings, reputation, crisis timelines, claim reviews, comparisons, campaigns and monitoring.
+
+[Download a Skill](../skills/README.md) to use with an existing CLI. Check `guanlan skill --help` before using `--name`. The English general package includes Chinese reference guides. The brand package is in Chinese.
 
 ## Core Commands
 

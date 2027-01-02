@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import sys
+import tarfile
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -16,12 +17,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+if __package__:
+    from . import website_release
+else:
+    import website_release
+
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SITE_URLS = (
-    "https://guanlan.xin/",
-    "https://www.guanlan.xin/",
-    "http://101.37.70.222/",
-)
 
 
 @dataclass
@@ -236,36 +237,15 @@ def check_local_entrypoints(
     )
 
 
-def check_websites(
-    version: str,
-    fetch: Callable[[str], HttpResponse] = fetch_url,
-    urls: tuple[str, ...] = DEFAULT_SITE_URLS,
-) -> dict[str, Any]:
-    entries = []
-    public_problem = False
-    source_ok = False
-    for url in urls:
-        response = fetch(url)
-        body = response.body or ""
-        if response.ok and f"Guanlan v{version}" in body:
-            status = "ok"
-        elif response.status_code == 403 and _looks_icp_block(body):
-            status = "blocked_icp"
-        elif response.ok:
-            status = "old_or_unexpected_content"
-        else:
-            status = "unavailable"
-        is_source = url.rstrip("/") == "http://101.37.70.222"
-        source_ok = source_ok or (is_source and status == "ok")
-        public_problem = public_problem or (not is_source and status != "ok")
-        entries.append({"url": url, "status": status, "http_status": response.status_code, "error": response.error})
-    if public_problem and source_ok:
-        status = "source_deployed_but_public_site_blocked"
-    elif any(item["status"] != "ok" for item in entries):
-        status = "incomplete"
-    else:
-        status = "ok"
-    return _status("website", status, expected=version, entries=entries)
+def check_websites(version: str) -> dict[str, Any]:
+    try:
+        _, files = website_release.tagged_site(version)
+        entries = website_release.public_checks(files)
+    except (website_release.SiteError, OSError, tarfile.TarError, subprocess.TimeoutExpired) as exc:
+        error = str(exc) if isinstance(exc, website_release.SiteError) else type(exc).__name__
+        return _status("website", "incomplete", expected=version, entries=[], error=error)
+    complete = bool(files) and len(entries) == 2 * len(files) and all(row["status"] == "ok" for row in entries)
+    return _status("website", "ok" if complete else "incomplete", expected=version, entries=entries)
 
 
 def build_distribution_report(version: str | None = None) -> dict[str, Any]:
@@ -282,9 +262,9 @@ def build_distribution_report(version: str | None = None) -> dict[str, Any]:
     hard_fail = [
         item
         for item in checks
-        if item["status"] not in {"ok", "local_tls_error", "source_deployed_but_public_site_blocked"}
+        if item["status"] not in {"ok", "local_tls_error", "incomplete"}
     ]
-    public_incomplete = any(item["status"] == "source_deployed_but_public_site_blocked" for item in checks)
+    public_incomplete = any(item["status"] == "incomplete" for item in checks)
     return {
         "schema_version": "distribution_status_v1",
         "generated_at": _utc_now(),
@@ -307,7 +287,7 @@ def format_markdown(report: dict[str, Any]) -> str:
     ]
     for item in report.get("checks") or []:
         detail = _check_detail(item)
-        if item.get("name") == "website":
+        if item.get("name") == "website" and item.get("entries"):
             detail = ", ".join(_website_entry_detail(e) for e in item.get("entries") or [])
         if item.get("name") == "local_entrypoints":
             detail = ", ".join(f"{e['path']}={e.get('version') or 'unknown'}" for e in item.get("entries") or [])
@@ -340,11 +320,6 @@ def _website_entry_detail(entry: dict[str, Any]) -> str:
 
 def _escape_table_cell(value: str) -> str:
     return (value or "").replace("|", "\\|")
-
-
-def _looks_icp_block(body: str) -> bool:
-    lower = body.lower()
-    return "icp" in lower or "non-compliance" in lower or "备案" in body
 
 
 def _trim(text: str, limit: int = 500) -> str:

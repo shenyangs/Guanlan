@@ -1,0 +1,4 @@
+interface:
+  display_name: "Guanlan · Web Research"
+  short_description: "Search the Chinese web and verify original pages and PDFs"
+  default_prompt: "Use $guanlan to find reliable sources, verify the original passages and link the evidence for this question."

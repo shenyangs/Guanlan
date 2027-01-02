@@ -201,141 +201,29 @@ def _cmd_install(args):
         print()
         print("Dry run complete. No changes were made.")
 
-def _install_skill():
-    """Install 观澜 / Guanlan as an agent skill (OpenClaw / Claude Code / .agents)."""
-    import importlib.resources
-    import os
-    import shutil
+def _install_skill(name="guanlan"):
+    from guanlan.skill_assets import manage_skill
 
-    def _is_english_locale(value: str) -> bool:
-        normalized = value.strip().lower()
-        return normalized.startswith("en") or normalized.startswith("english")
+    return manage_skill(name)
 
-    def _skill_resource_name() -> str:
-        locale_candidates = (
-            os.environ.get("GUANLAN_LANG", ""),
-            os.environ.get("LC_ALL", ""),
-            os.environ.get("LC_MESSAGES", ""),
-            os.environ.get("LANG", ""),
-        )
-        if any(_is_english_locale(candidate) for candidate in locale_candidates):
-            return "SKILL_en.md"
-        return "SKILL.md"
 
-    def _read_skill_markdown(skill_pkg):
-        resource_name = _skill_resource_name()
-        try:
-            return skill_pkg.joinpath(resource_name).read_text(encoding="utf-8")
-        except FileNotFoundError:
-            return skill_pkg.joinpath("SKILL.md").read_text(encoding="utf-8")
+def _uninstall_skill(name="guanlan"):
+    from guanlan.skill_assets import manage_skill
 
-    def _copy_skill_dir(target: str) -> bool:
-        """Copy entire skill directory (locale-specific SKILL.md + references/)."""
-        try:
-            # Clear existing installation
-            if os.path.exists(target):
-                shutil.rmtree(target)
-            os.makedirs(target, exist_ok=True)
+    return manage_skill(name, remove=True)
 
-            # Get skill directory from package (with fallback for editable installs)
-            try:
-                skill_pkg = importlib.resources.files("guanlan").joinpath("skill")
-                skill_md = _read_skill_markdown(skill_pkg)
-            except Exception:
-                from pathlib import Path
-                skill_pkg = Path(__file__).resolve().parent / "skill"
-                skill_md = _read_skill_markdown(skill_pkg)
-
-            # Copy SKILL.md using the selected locale file
-            with open(os.path.join(target, "SKILL.md"), "w", encoding="utf-8") as f:
-                f.write(skill_md)
-
-            # Copy references/ directory
-            refs_pkg = skill_pkg.joinpath("references")
-            refs_target = os.path.join(target, "references")
-            os.makedirs(refs_target, exist_ok=True)
-
-            for ref_file in refs_pkg.iterdir():
-                name = ref_file.name if hasattr(ref_file, 'name') else str(ref_file).split('/')[-1]
-                if name.endswith(".md"):
-                    content = ref_file.read_text(encoding="utf-8") if hasattr(ref_file, 'read_text') else ref_file.read_text()
-                    with open(os.path.join(refs_target, name), "w", encoding="utf-8") as f:
-                        f.write(content)
-
-            return True
-        except Exception as e:
-            print(f"  Warning: Could not install skill: {e}")
-            return False
-
-    # Determine skill install path (priority: .agents > openclaw > claude)
-    skill_dirs = [
-        os.path.expanduser("~/.agents/skills"),      # Generic agents (priority)
-        os.path.expanduser("~/.openclaw/skills"),    # OpenClaw
-        os.path.expanduser("~/.claude/skills"),      # Claude Code (if exists)
-    ]
-
-    # Insert OPENCLAW_HOME path at the beginning if environment variable is set
-    openclaw_home = os.environ.get("OPENCLAW_HOME")
-    if openclaw_home:
-        skill_dirs.insert(0, os.path.join(openclaw_home, ".openclaw", "skills"))
-
-    installed = False
-    for skill_dir in skill_dirs:
-        if os.path.isdir(skill_dir):
-            target = os.path.join(skill_dir, "guanlan")
-            if _copy_skill_dir(target):
-                platform_name = "Agent" if ".agents" in skill_dir else "OpenClaw" if "openclaw" in skill_dir else "Claude Code"
-                print(f"Skill installed for {platform_name}: {target}")
-                installed = True
-
-    if not installed:
-        # No known skill directory found — create for .agents by default
-        target = os.path.expanduser("~/.agents/skills/guanlan")
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        if _copy_skill_dir(target):
-            print(f"Skill installed: {target}")
-        else:
-            print("  -- Could not install agent skill (optional)")
-            print("  -- Tip: install OpenClaw, Claude Code, or create ~/.agents/skills/ manually")
-
-def _uninstall_skill():
-    """Remove SKILL.md from all known agent skill directories."""
-    import shutil
-
-    skill_dirs = [
-        ("~/.openclaw/skills/guanlan", "OpenClaw"),
-        ("~/.claude/skills/guanlan", "Claude Code"),
-        ("~/.agents/skills/guanlan", "Agent"),
-    ]
-
-    # Also check OPENCLAW_HOME
-    openclaw_home = os.environ.get("OPENCLAW_HOME")
-    if openclaw_home:
-        skill_dirs.insert(
-            0,
-            (os.path.join(openclaw_home, ".openclaw", "skills", "guanlan"), "OpenClaw"),
-        )
-
-    removed = False
-    for skill_path_template, platform_name in skill_dirs:
-        skill_path = os.path.expanduser(skill_path_template)
-        if os.path.isdir(skill_path):
-            try:
-                shutil.rmtree(skill_path)
-                print(f"  Removed {platform_name} skill: {skill_path}")
-                removed = True
-            except Exception as e:
-                print(f"  Could not remove {skill_path}: {e}")
-
-    if not removed:
-        print("  No skill installations found.")
 
 def _cmd_skill(args):
-    """Manage agent skill registration."""
-    if args.install:
-        _install_skill()
-    elif args.uninstall:
-        _uninstall_skill()
+    from guanlan.skill_assets import SKILLS
+
+    if args.list:
+        for name, title in SKILLS.items():
+            print(f"{name:16} {title}  guanlan skill --install --name {name}")
+        return
+    action = _install_skill if args.install else _uninstall_skill
+    if not action(args.name):
+        raise SystemExit(1)
+
 
 def _cmd_format(args):
     """Clean and format platform API output from stdin."""
@@ -1755,25 +1643,15 @@ def _cmd_uninstall(args):
     else:
         print(f"  Skipping config directory (--keep-config): {config_dir}")
 
-    # ── 2. Skill files ──
-    skill_dirs = [
-        ("~/.openclaw/skills/guanlan", "OpenClaw"),
-        ("~/.claude/skills/guanlan", "Claude Code"),
-        ("~/.agents/skills/guanlan", "Agent"),
-    ]
+    # The optional brand skill is managed separately via "skill --uninstall --name".
+    from guanlan.skill_assets import installed_targets
 
-    for skill_path_template, platform_name in skill_dirs:
-        skill_path = os.path.expanduser(skill_path_template)
-        if os.path.isdir(skill_path):
-            if dry_run:
-                print(f"[dry-run] Would remove {platform_name} skill: {skill_path}")
-            else:
-                try:
-                    shutil.rmtree(skill_path)
-                    print(f"  Removed {platform_name} skill: {skill_path}")
-                    removed_any = True
-                except Exception as e:
-                    print(f"  Could not remove {skill_path}: {e}")
+    targets = installed_targets("guanlan")
+    if dry_run:
+        for target in targets:
+            print(f"[dry-run] Would remove general skill files: {target}")
+    elif targets and _uninstall_skill():
+        removed_any = True
 
     # ── 3. mcporter MCP entries ──
     if shutil.which("mcporter"):

@@ -2,9 +2,13 @@
 
 Guanlan is a CLI-first Chinese-web research tool for AI agents. It routes source families, searches public web results, reads webpages into model-friendly Markdown/context, observes hotnews and RSS, builds evidence packets, and stores reusable local archive/RAG material.
 
-## Current Version
+## Version and skills
 
-- Package version: 0.5.9
+- Check `pyproject.toml` for the checkout and `guanlan version` for the active CLI.
+- Latest public release: https://github.com/shenyangs/Guanlan/releases/latest
+- [General web research](skills/guanlan/SKILL.md) covers public search, reading, snapshots, in-page matches, following links, literature, images and PDF screenshots.
+- [Brand communications](skills/brand-guanlan/SKILL.md) covers briefings, reputation samples, crises, public claims, comparisons, campaigns and monitoring.
+- [Install or update either Skill](skills/README.md). Check `guanlan skill --help` before using `--name`.
 - Stage: Alpha
 - Default posture: public, read-only, low-disturbance, source-aware
 
@@ -31,7 +35,9 @@ guanlan doctor --trace
 guanlan search "中文问题" --profile china --limit 80 --trace
 guanlan route "中文研究需求" --json
 guanlan research "复杂研究需求" --profile china --limit 80 --format context
-guanlan read "https://example.com/article" --quality-report --trace
+guanlan read "https://example.com/article" --question "生效日期" --format json
+guanlan daily "品牌名" --edition brand --time-window 3d --search-limit 80 --limit 12 --read-top 2 --format json
+guanlan watch plan "公开主题" --json
 guanlan diagnose page "https://example.com/article"
 guanlan browser-assist plan "https://example.com/article" --json
 guanlan browser-assist adapters
@@ -48,6 +54,7 @@ guanlan dossier "对象" --focus "业务 口碑 风险" --limit 80 --format cont
 
 ## Agent Operating Notes
 
+- Match quotations to the original URL, passage and table headings. Check `read_evidence.usable` and `extract_contract.can_cite_as_page_body` before citing a page. Separate old items, unknown dates and same-source reprints from new coverage.
 - Prefer a large enough result pool. Use `--limit 80` for normal search/research and only lower it for smoke checks.
 - For recent, latest, hot, or today queries, include `hotnews`; for tech/AI/developer tasks, include an RSS/feeds pass.
 - For weak page reads, run `diagnose page` before retrying. If diagnosis recommends browser assist, ask the user before using the host browser.
