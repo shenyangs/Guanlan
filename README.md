@@ -183,7 +183,7 @@ guanlan quality actions --channel github --channel bilibili --strict
 
 推荐任选一种方式。安装或升级后，先确认版本和路径，避免 Agent 调到旧版。
 
-**v0.11.3 安装与检索**　[单文件在线安装器](https://github.com/shenyangs/Guanlan/releases/download/v0.11.3/guanlan-install.pyz)支持断点续传。在 Python 虚拟环境中运行 `python guanlan-install.pyz`，uv tool 用户加 `--uv`。断网后重跑同一条命令即可。可复用 0.11.0 至 0.11.2 的完整资料，[独立更新程序和索引](docs/update.md)。常规包仍自带完整资料。3,099 条实操手册和 64,000 条百科资料可以离线检索，专业网站需在线读取原文。基础搜索无需注册、密钥或付费。详见[检索范围与限制](docs/zh-article-index.md)。
+**v0.11.4 安装与检索**　[单文件在线安装器](https://github.com/shenyangs/Guanlan/releases/download/v0.11.4/guanlan-install.pyz)支持断点续传。在 Python 虚拟环境中运行 `python guanlan-install.pyz`，uv tool 用户加 `--uv`。断网后重跑同一条命令即可。可复用 0.11.0 至 0.11.3 的完整资料，[独立更新程序和索引](docs/update.md)。常规包仍自带完整资料。3,099 条实操手册和 64,000 条百科资料可以离线检索，专业网站需在线读取原文。基础搜索无需注册、密钥或付费。详见[检索范围与限制](docs/zh-article-index.md)。
 
 **升级**　对照[最新正式版](https://github.com/shenyangs/Guanlan/releases/latest)和[更新指南](docs/update.md)选择原安装渠道。使用 MCP 时保留对应组件，升级后重新连接客户端。
 
@@ -216,7 +216,7 @@ guanlan read "https://example.com/" --backend direct --no-fallback-search --form
 guanlan status
 ```
 
-看到 `观澜 / Guanlan v0.11.3`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
+看到 `观澜 / Guanlan v0.11.4`，并且安装检查没有版本/路径漂移，就说明基础部署成功。
 
 ## 给 Agent 复制的安装指令
 

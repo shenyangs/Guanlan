@@ -2,17 +2,17 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
     <meta
       name="description"
-      content="观澜 Guanlan 是 AI Agent 的中文互联网研究层，让 Agent 理解中文信源、平台语境、证据边界和可复用资料。"
+      content="观澜帮 AI 助理查中文网页、读论文、跟踪更新。找到原文，带回你可以逐条核对的出处。公开检索免费，无需注册或填写密钥。"
     />
     <meta property="og:site_name" content="观澜 Guanlan" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="观澜 Guanlan | AI Agent 的中文互联网研究层" />
+    <meta property="og:title" content="观澜 Guanlan | 让 AI 助理读懂中文互联网" />
     <meta
       property="og:description"
-      content="让 Agent 不只是搜索网页，而是理解中文信源、平台语境、证据边界和可复用资料。"
+      content="观澜帮 AI 助理查中文网页、读论文、跟踪更新。找到原文，带回你可以逐条核对的出处。公开检索免费，无需注册或填写密钥。"
     />
     <meta property="og:url" content="https://guanlan.xin/" />
     <meta property="og:image" content="https://guanlan.xin/assets/guanlan-logo.png" />
@@ -22,175 +22,274 @@
     <meta property="og:image:height" content="1024" />
     <meta property="og:image:alt" content="观澜 Guanlan 朱砂方印 logo" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="观澜 Guanlan | AI Agent 的中文互联网研究层" />
+    <meta name="twitter:title" content="观澜 Guanlan | 让 AI 助理读懂中文互联网" />
     <meta
       name="twitter:description"
-      content="让 Agent 不只是搜索网页，而是理解中文信源、平台语境、证据边界和可复用资料。"
+      content="观澜帮 AI 助理查中文网页、读论文、跟踪更新。找到原文，带回你可以逐条核对的出处。公开检索免费，无需注册或填写密钥。"
     />
     <meta name="twitter:image" content="https://guanlan.xin/assets/guanlan-logo.png" />
-    <title>观澜 Guanlan | AI Agent 的中文互联网研究层</title>
+    <title>观澜 Guanlan | 让 AI 助理读懂中文互联网</title>
     <link rel="icon" href="./assets/guanlan-logo.svg" type="image/svg+xml" />
     <link rel="icon" href="./assets/guanlan-logo-512.png" type="image/png" sizes="512x512" />
     <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-    <link rel="stylesheet" href="./styles.css?v=0.11.3-20270102" />
+    <meta name="theme-color" content="#faf9f2" />
+    <link rel="canonical" href="https://guanlan.xin/" />
+    <link rel="preload" as="image" href="assets/coast/flight-01-ec0ad539bc.webp" fetchpriority="high" />
+    <link rel="stylesheet" href="styles.css?v=3261427062ea" />
+    <script defer src="coast.js?v=32a83d256d97"></script>
+    <script defer src="main.js?v=d006b6085be9"></script>
   </head>
-  <body>
-    <canvas id="research-field" aria-hidden="true"></canvas>
+<body>
+<div id="welcome">
+ <img src="assets/apple-touch-icon.png" width="64" height="64" alt="观澜">
+ <strong>观澜 · 让 AI 助理读懂中文互联网</strong>
+ <p>从热搜到论文，观澜帮你找到原文，核对出处，跟踪后续。基础检索免费，无需注册。</p>
+ <p><a href="https://github.com/shenyangs/Guanlan/blob/main/docs/install.md">查看安装指南</a>　<a href="https://github.com/shenyangs/Guanlan">GitHub ↗</a></p>
+ <a id="retryCover" href="" hidden>画面未能加载，点此重试</a>
+</div>
+<div id="network" role="status" hidden>下一幅画暂时没加载好。<button id="retry">重试</button></div>
 
-    <header class="site-header">
-      <a class="brand" href="#top" aria-label="观澜首页">
-        <img src="./assets/guanlan-logo.svg" alt="" />
-        <span>观澜</span>
-        <span>Guanlan</span>
-      </a>
-      <nav class="nav-links" aria-label="主导航">
-        <a href="#why">为什么</a>
-        <a href="#compare">对比</a>
-        <a href="#install">接入</a>
-      </nav>
-      <a
-        class="github-link"
-        href="https://github.com/shenyangs/Guanlan"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="GitHub"
-        title="GitHub"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.74.08-.74 1.21.09 1.85 1.25 1.85 1.25 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.45 11.45 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.81 1.1.81 2.22v3.3c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"
-          />
-        </svg>
-      </a>
-    </header>
+<div id="world" hidden aria-hidden="true">
+ <div id="tint"></div>
+ <canvas id="silk"></canvas><canvas id="leaves"></canvas>
+ <div class="sprite" id="chop"><svg class="seal" viewBox="238 150 548 548" aria-hidden="true"><rect x="238" y="150" width="548" height="548" rx="58" fill="currentColor"/><rect x="278" y="190" width="468" height="468" rx="29" fill="none" stroke="#fff7e4" stroke-width="15"/><g transform="translate(-14 -20)">
 
-    <main id="top">
-      <section class="hero screen" aria-labelledby="hero-title">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <p class="eyebrow">Guanlan for AI Agents</p>
-            <h1 id="hero-title"><span>AI Agent 的</span><span>中文互联网研究层</span></h1>
-            <p class="hero-description">
-              让 Agent 不只是搜索网页，而是理解中文信源、平台语境、证据边界和可复用资料。
-            </p>
-            <div class="hero-actions">
-              <a class="primary-action" href="#install">开始接入</a>
-              <a class="secondary-action" href="#compare">看接入前后</a>
-            </div>
-          </div>
+    <path d="M346 364 C410 306 496 288 580 322 C636 344 682 384 712 424" fill="none" stroke="#ffe8cf" stroke-width="28" stroke-linecap="round"/>
+    <path d="M346 364 C410 422 496 440 580 406 C636 384 682 344 712 304" fill="none" stroke="#ffe8cf" stroke-width="28" stroke-linecap="round" opacity="0.92"/>
+    <circle cx="512" cy="364" r="31" fill="none" stroke="#ffe8cf" stroke-width="21"/>
+    <circle cx="512" cy="364" r="9" fill="#ffe8cf"/>
 
-          <div class="signal-panel" aria-label="观澜信息层示意">
-            <p>普通搜索给 Agent 网页</p>
-            <div class="signal-line"></div>
-            <strong>观澜给 Agent 中文互联网证据结构</strong>
-          </div>
-        </div>
-      </section>
 
-      <section class="thesis screen" id="why" aria-labelledby="why-title">
-        <div class="thesis-copy">
-          <p class="eyebrow">The Thesis</p>
-          <h2 id="why-title">Agent 真正缺的不是更多链接，而是能持续判断信息的那一层。</h2>
-        </div>
-        <p class="thesis-body">
-          中文互联网不是一个平面网页库。它由官方口径、垂直媒体、平台社区、热榜流、动态页面和大量营销内容共同构成。观澜把这些材料先变成结构，再交给 Agent 使用。
-        </p>
-      </section>
+    <path d="M356 506 C424 470 496 514 564 484 C612 462 650 462 692 444" fill="none" stroke="#ffe8cf" stroke-width="25" stroke-linecap="round"/>
+    <path d="M356 566 C426 532 502 572 578 542 C622 524 656 526 692 514" fill="none" stroke="#ffe8cf" stroke-width="21" stroke-linecap="round" opacity="0.92"/>
+    <path d="M364 620 C436 596 514 624 596 604 C636 594 666 594 694 590" fill="none" stroke="#ffe8cf" stroke-width="17" stroke-linecap="round" opacity="0.80"/>
 
-      <section class="flow-section screen" aria-label="观澜研究路径">
-        <div class="flow-sticky">
-          <p class="eyebrow">Research Layer</p>
-          <h2>从搜索请求到证据包，观澜只做一件事：让 Agent 更会研究。</h2>
-        </div>
-        <div class="flow-steps">
-          <article>
-            <span>01</span>
-            <h3>先判断去哪找</h3>
-            <p>把问题路由到官方、垂直、社区、财经、学术、娱乐、开发者或热榜信源。</p>
-          </article>
-          <article>
-            <span>02</span>
-            <h3>再判断谁在说</h3>
-            <p>保留来源身份、平台语境、证据角色、时间线和风险提示，让链接不再只是链接。</p>
-          </article>
-          <article>
-            <span>03</span>
-            <h3>最后沉淀成资料</h3>
-            <p>按问题定位原文和表格行，复核套餐与生效日期。监测公开页面时可查看变更前后的原句，核查目录时可查看每个成员的阅读状态。</p>
-          </article>
-        </div>
-      </section>
 
-      <section class="compare-section screen" id="compare" aria-labelledby="compare-title">
-        <div class="section-kicker">
-          <p class="eyebrow">Before / After</p>
-          <h2 id="compare-title">普通搜索结束于网页。观澜开始于证据结构。</h2>
-        </div>
-        <div class="compare-stack">
-          <article class="compare-row">
-            <span>没有观澜</span>
-            <h3>Agent 拿到一堆零散结果。</h3>
-            <p>不知道该信谁，不知道页面正文质量，也很难把一次搜索变成下一次可复用的研究上下文。</p>
-          </article>
-          <article class="compare-row is-after">
-            <span>接入观澜后</span>
-            <h3>Agent 拿到可继续工作的证据包。</h3>
-            <p>知道去哪找、谁在说、证据边界在哪，以及这些材料应该如何进入 archive / Wiki / RAG。</p>
-          </article>
-        </div>
-      </section>
+    <circle cx="566" cy="484" r="10" fill="#ffe8cf" opacity="0.92"/>
+  </g></svg></div>
+ <div class="sprite" id="proof"><div class="paperline"><span id="byline"></span><i id="lineNo"></i></div><div id="clipping"></div><div id="equation"></div></div>
+ <div class="sprite" id="excerpt"><div class="paperline">原文摘录　<i>观澜</i></div><div id="exPreview"></div><div class="imprint"><svg class="seal" viewBox="238 150 548 548" aria-hidden="true"><rect x="238" y="150" width="548" height="548" rx="58" fill="currentColor"/><rect x="278" y="190" width="468" height="468" rx="29" fill="none" stroke="#fff7e4" stroke-width="15"/><g transform="translate(-14 -20)">
 
-      <section class="install-section screen" id="install" aria-labelledby="install-title">
-        <div class="section-kicker">
-          <p class="eyebrow">Install</p>
-          <h2 id="install-title">三步接入。让 Agent 开始认真处理中文互联网。</h2>
-          <p class="update-note"><strong>v0.11.3</strong> <a href="https://github.com/shenyangs/Guanlan/releases/download/v0.11.3/guanlan-install.pyz">单文件在线安装器</a>支持断点续传。断网后重新运行同一条命令即可。<a href="https://github.com/shenyangs/Guanlan/tree/v0.11.3/skills">选择和安装 Skill</a>。基础搜索免费，无需配置密钥。MCP 用户升级后重新连接客户端。<br /><a href="https://github.com/shenyangs/Guanlan/releases/download/v0.11.3/guanlan-0.11.3-upgrade.zip">从 0.11.0 至 0.11.2 增量升级</a> · <a href="https://github.com/shenyangs/Guanlan/releases/download/v0.11.3/guanlan-0.11.3-complete.zip">完整资料包</a> · <a href="https://github.com/shenyangs/Guanlan/releases/download/v0.11.3/guanlan-0.11.3-offline-macos-arm64-cp312.zip">Mac 离线包（Apple Silicon，Python 3.12）</a> · <a href="https://github.com/shenyangs/Guanlan/blob/main/docs/update.md">查看更新指南</a></p>
-        </div>
-        <div class="terminal">
-          <div class="terminal-bar">
-            <span></span>
-            <span></span>
-            <span></span>
-            <strong>guanlan setup</strong>
-          </div>
-          <ol class="install-list">
-            <li>
-              <span>1</span>
-              <div>
-                <h3>安装观澜 CLI</h3>
-                <pre><code>uv tool install --force --upgrade --refresh --default-index https://pypi.org/simple guanlan</code></pre>
-              </div>
-              <button class="copy-button" type="button" aria-label="复制安装命令">复制</button>
-            </li>
-            <li>
-              <span>2</span>
-              <div>
-                <h3>交给 Agent 使用</h3>
-                <pre><code>guanlan mcp config --client codex</code></pre>
-              </div>
-              <button class="copy-button" type="button" aria-label="复制 MCP 命令">复制</button>
-            </li>
-            <li>
-              <span>3</span>
-              <div>
-                <h3>开始研究</h3>
-                <pre><code>guanlan research "中文问题" --advisor</code></pre>
-              </div>
-              <button class="copy-button" type="button" aria-label="复制研究命令">复制</button>
-            </li>
-          </ol>
-        </div>
-      </section>
-    </main>
+    <path d="M346 364 C410 306 496 288 580 322 C636 344 682 384 712 424" fill="none" stroke="#ffe8cf" stroke-width="28" stroke-linecap="round"/>
+    <path d="M346 364 C410 422 496 440 580 406 C636 384 682 344 712 304" fill="none" stroke="#ffe8cf" stroke-width="28" stroke-linecap="round" opacity="0.92"/>
+    <circle cx="512" cy="364" r="31" fill="none" stroke="#ffe8cf" stroke-width="21"/>
+    <circle cx="512" cy="364" r="9" fill="#ffe8cf"/>
 
-    <footer class="site-footer">
-      <span>Guanlan v0.11.3</span>
-      <a href="https://github.com/shenyangs/Guanlan" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a href="https://github.com/shenyangs/Guanlan#readme" target="_blank" rel="noopener noreferrer">README</a>
-      <a href="https://github.com/shenyangs/Guanlan/blob/main/docs/install.md" target="_blank" rel="noopener noreferrer">Install</a>
-    </footer>
 
-    <script src="./main.js?v=0.11.3-20270102"></script>
-  </body>
+    <path d="M356 506 C424 470 496 514 564 484 C612 462 650 462 692 444" fill="none" stroke="#ffe8cf" stroke-width="25" stroke-linecap="round"/>
+    <path d="M356 566 C426 532 502 572 578 542 C622 524 656 526 692 514" fill="none" stroke="#ffe8cf" stroke-width="21" stroke-linecap="round" opacity="0.92"/>
+    <path d="M364 620 C436 596 514 624 596 604 C636 594 666 594 694 590" fill="none" stroke="#ffe8cf" stroke-width="17" stroke-linecap="round" opacity="0.80"/>
+
+
+    <circle cx="566" cy="484" r="10" fill="#ffe8cf" opacity="0.92"/>
+  </g></svg> <span>原文　·　位置　·　出处</span></div></div>
+ <div class="sprite" id="branch"><b></b><b></b><b></b><b></b></div>
+ <div class="sprite" id="dial"><small id="toolNo"></small><i id="toolKind"></i><b id="toolName"></b></div>
+ <div class="sprite" id="counts"></div>
+ <div class="sprite" id="release"><small>Agent-Reach</small><i></i><small></small></div>
+ <div class="sprite" id="ratio"><small></small><i></i><small></small></div>
+ <div class="sprite" id="labelTab"><div></div></div>
+</div>
+<div id="scrollRail"></div>
+<div id="desk">
+<header>
+<a class="brand" href="#first" aria-label="观澜首页"><svg class="seal" viewBox="238 150 548 548" aria-hidden="true"><rect x="238" y="150" width="548" height="548" rx="58" fill="currentColor"/><rect x="278" y="190" width="468" height="468" rx="29" fill="none" stroke="#fff7e4" stroke-width="15"/><g transform="translate(-14 -20)">
+
+    <path d="M346 364 C410 306 496 288 580 322 C636 344 682 384 712 424" fill="none" stroke="#ffe8cf" stroke-width="28" stroke-linecap="round"/>
+    <path d="M346 364 C410 422 496 440 580 406 C636 384 682 344 712 304" fill="none" stroke="#ffe8cf" stroke-width="28" stroke-linecap="round" opacity="0.92"/>
+    <circle cx="512" cy="364" r="31" fill="none" stroke="#ffe8cf" stroke-width="21"/>
+    <circle cx="512" cy="364" r="9" fill="#ffe8cf"/>
+
+
+    <path d="M356 506 C424 470 496 514 564 484 C612 462 650 462 692 444" fill="none" stroke="#ffe8cf" stroke-width="25" stroke-linecap="round"/>
+    <path d="M356 566 C426 532 502 572 578 542 C622 524 656 526 692 514" fill="none" stroke="#ffe8cf" stroke-width="21" stroke-linecap="round" opacity="0.92"/>
+    <path d="M364 620 C436 596 514 624 596 604 C636 594 666 594 694 590" fill="none" stroke="#ffe8cf" stroke-width="17" stroke-linecap="round" opacity="0.80"/>
+
+
+    <circle cx="566" cy="484" r="10" fill="#ffe8cf" opacity="0.92"/>
+  </g></svg><span>Guanlan</span></a>
+<nav aria-label="选择章节"></nav>
+<div class="ends">
+<a class="git" href="https://github.com/shenyangs/Guanlan" target="_blank" rel="noopener">GitHub <i>↗</i></a>
+<button id="menu" aria-label="打开目录" title="目录"><svg viewBox="0 0 26 26"><path d="M3 7H23M3 13H23M3 19H16"/></svg></button>
+</div>
+</header>
+<div id="book">
+ <div id="painting" role="img"></div>
+ <div id="shadow" hidden></div>
+ <canvas id="turn" aria-hidden="true"></canvas>
+ <canvas id="air" aria-hidden="true"></canvas>
+ <button id="peek" aria-haspopup="dialog"></button>
+</div>
+<div class="strip">
+ <button id="go" title="自动飞行" aria-label="自动飞行"><svg viewBox="0 0 24 24"><path d="M7 4L20 12L7 20Z"/></svg></button>
+ <button id="still" title="暂停动效" aria-label="暂停动效"><svg viewBox="0 0 24 24"><path d="M4 9H15a3 3 0 1 0 -3 -3M3 13H19a2 2 0 1 0 -2 -2M5 17H13a2 2 0 1 1 -2 2"/></svg></button>
+ <span id="track" role="slider" tabindex="0" aria-label="拖动查看海岸" title="拖动查看海岸" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1"><i></i></span>
+ <button id="prev" aria-label="上一页" title="上一页"><svg viewBox="0 0 30 20"><path d="M28 10H2M10 2L2 10L10 18"/></svg></button>
+ <div class="folio"><b>01</b><i>/</i>10</div>
+ <button id="next" aria-label="下一页" title="下一页"><svg viewBox="0 0 30 20"><path d="M2 10H28M20 2L28 10L20 18"/></svg></button>
+</div>
+</div>
+<div id="shade" hidden></div>
+<aside hidden aria-label="实例与操作" role="dialog" aria-modal="true">
+ <div class="dock"><button id="back" title="回到画册" aria-label="回到画册"><svg viewBox="0 0 26 26"><path d="M3 3L23 23M3 23L23 3"/></svg></button></div>
+ <main>
+
+ <section id="first" data-art="first" data-name="观澜">
+  <article>
+   <div class="tag">给 AI 助理的开源研究工具</div>
+   <h1>让 <span class="ai">AI</span> 助理<br>读懂<em>中文互联网。</em></h1>
+   <p>观澜帮它查热搜、读论文、追踪更新。<br>你能看到它找到了什么，也能点开原文自己核对。</p>
+   <div class="actions"><a class="solid" href="#difference">看同题实测 <b>↓</b></a><button class="tour"><i></i>播放导览</button></div>
+   <small class="conditions">基础检索免费<span></span>无需注册，也不用填 API 密钥</small>
+  </article>
+  <button id="inspect" aria-pressed="false"><i></i><span>展开书页</span></button>
+  <div class="colophon">观　澜<span></span>中文互联网研究工具</div>
+  <a class="begin" href="#difference"><i></i>向下滚动</a>
+ </section>
+ <section id="difference" data-art="difference" data-name="同题实测">
+  <article>
+   <div class="headRow"><div class="tag">同一个 AI 助理</div>
+    <div class="tabs" id="cases" aria-label="切换问题"><button>热搜</button><button>视频</button><button>论文</button><button>更新</button></div>
+   </div>
+   <div id="exchange" aria-live="polite">
+    <h2 id="question"></h2>
+    <div class="before"><h3><b id="beforePath">只用网页搜索</b><button class="original" data-info="answers" aria-label="查看用观澜前的原话">看原话 ↗</button></h3><p id="oldAnswer"></p><p id="oldDetail"></p></div>
+    <div class="after"><h3><svg class="seal" viewBox="238 150 548 548" aria-hidden="true"><rect x="238" y="150" width="548" height="548" rx="58" fill="currentColor"/><rect x="278" y="190" width="468" height="468" rx="29" fill="none" stroke="#fff7e4" stroke-width="15"/><g transform="translate(-14 -20)">
+
+    <path d="M346 364 C410 306 496 288 580 322 C636 344 682 384 712 424" fill="none" stroke="#ffe8cf" stroke-width="28" stroke-linecap="round"/>
+    <path d="M346 364 C410 422 496 440 580 406 C636 384 682 344 712 304" fill="none" stroke="#ffe8cf" stroke-width="28" stroke-linecap="round" opacity="0.92"/>
+    <circle cx="512" cy="364" r="31" fill="none" stroke="#ffe8cf" stroke-width="21"/>
+    <circle cx="512" cy="364" r="9" fill="#ffe8cf"/>
+
+
+    <path d="M356 506 C424 470 496 514 564 484 C612 462 650 462 692 444" fill="none" stroke="#ffe8cf" stroke-width="25" stroke-linecap="round"/>
+    <path d="M356 566 C426 532 502 572 578 542 C622 524 656 526 692 514" fill="none" stroke="#ffe8cf" stroke-width="21" stroke-linecap="round" opacity="0.92"/>
+    <path d="M364 620 C436 596 514 624 596 604 C636 594 666 594 694 590" fill="none" stroke="#ffe8cf" stroke-width="17" stroke-linecap="round" opacity="0.80"/>
+
+
+    <circle cx="566" cy="484" r="10" fill="#ffe8cf" opacity="0.92"/>
+  </g></svg> <b id="origin">用上观澜后</b><button class="original" data-info="answers" data-jump="replyB" aria-label="查看用观澜后的原话">看原话 ↗</button></h3><p id="newAnswer"></p><p id="newDetail"></p></div>
+    <div id="verdict"><button data-info="trace" id="cite" class="link">看它怎么查的 <i>↗</i></button>
+     <div id="mode" role="group" aria-label="实测方式"><button aria-pressed="true">AI 自己查</button><i></i><button aria-pressed="false">给 AI 看资料</button></div>
+    </div>
+   </div>
+   <small class="explain"><span id="how"></span><button data-info="method">怎么测的</button></small>
+  </article>
+ </section>
+ <section id="packet" data-art="packet" data-name="引用与出处">
+  <article>
+   <div class="tag">引用原文</div>
+   <h2>把原句和出处，<br><em>一起交给助理。</em></h2>
+   <p>勾选下面的资料，复制给助理。<br>换个对话，也能从同一段原文接着查。</p>
+   <div class="list" id="pick" aria-label="选择需要的原文"></div>
+   <div class="actions"><button class="solid" id="copyQuote">复制摘录 <b class="copy"></b></button><button class="link" data-info="packet">展开原文 <i>↗</i></button></div>
+  </article>
+ </section>
+ <div class="spread" data-art="bridge" aria-hidden="true"></div>
+ <section id="routes" class="rev" data-art="routes" data-name="选择信源">
+  <article>
+   <div class="tag">挑对网站</div>
+   <h2>去哪儿查，<br>得看你<em>问什么。</em></h2>
+   <p>查政策先找发文机关，听口碑先去社区。<br>观澜会告诉助理，先查哪些网站、用什么词搜。</p>
+   <div class="tabs" id="routeKeys" aria-label="问题类型"><button>政策</button><button>口碑</button><button>技术</button><button>财经</button></div>
+   <div id="routeReply" class="reply" aria-live="polite"></div>
+   <button class="link minor" data-info="route">看它打算怎么查 <i>↗</i></button>
+  </article>
+ </section>
+ <section id="tools" class="rev" data-art="tools" data-name="七种基础工具">
+  <article>
+   <div class="tag">七种基础工具</div>
+   <h2>搜到网页，<br>接着<em>读到原文。</em></h2>
+   <div class="list" id="toolList" aria-label="选择工具"></div>
+   <div id="toolReply" aria-live="polite"><div class="reply" id="toolOutput"></div><button class="link minor" data-info="tool">看原文和调用命令 <i>↗</i></button></div>
+  </article>
+ </section>
+ <div class="spread" data-art="bridge" aria-hidden="true"></div>
+ <section id="follow" data-art="follow" data-name="热榜、订阅和日报">
+  <article>
+   <div class="tag">持续跟踪</div>
+   <h2>今天又有<br><em>什么新消息？</em></h2>
+   <p>让助理每天看热榜、读你订阅的网站，<br>把同一件事的报道整理成一份日报。</p>
+   <div class="tabs" id="beats" aria-label="持续跟踪方式"><button>聚合热榜</button><button>订阅更新</button><button>整理日报</button></div>
+   <div id="beatReply" class="reply" aria-live="polite"></div>
+   <button class="link minor" data-info="pulse">查看样本和用法 <i>↗</i></button>
+  </article>
+ </section>
+ <section id="watch" data-art="watch" data-name="版本追踪">
+  <article>
+   <div class="tag">版本追踪</div>
+   <h2>再查一次，<br>告诉我<em>哪里变了。</em></h2>
+   <p>观澜记住上次查到的版本。再有更新，<br>助理就能告诉你，哪些功能是这次才有的。</p>
+   <div class="tabs" id="versions" aria-label="选择版本"><button>上次记录</button><button>这次更新</button></div>
+   <div class="reply" id="versionReply" aria-live="polite"></div>
+   <button class="link minor" data-info="watch">核对两个版本的发布说明 <i>↗</i></button>
+  </article>
+ </section>
+ <div class="spread" data-art="bridge" aria-hidden="true"></div>
+ <section id="local" class="rev" data-art="local" data-name="本地手册">
+  <article>
+   <div class="tag">本地全文检索</div>
+   <h2>断了网，<br>手册还<em>翻得开。</em></h2>
+   <p>本地资料收录了 3,099 条实操手册和 64,000 条百科。<br class="wide">资料装好以后，助理离线也能找到下面这些答案。</p>
+   <div class="tabs" id="library" aria-label="查看本地手册"><button>手冲</button><button>书法</button><button>汉服</button><button>吉他</button></div>
+   <div class="reply" id="bookReply" aria-live="polite"></div>
+   <button class="link minor" data-info="local">翻开手册原文 <i>↗</i></button>
+  </article>
+ </section>
+ <section id="study" class="rev" data-art="study" data-name="更多研究任务">
+  <article>
+   <div class="tag">研究任务</div>
+   <h2>还有哪些事，<br>能<em>交给助理？</em></h2>
+   <div id="workList" aria-label="研究任务示例"></div>
+   <div id="workReply" aria-live="polite"><p id="workAnswer"></p><button class="link minor" data-info="work">展开使用方法 <i>↗</i></button></div>
+  </article>
+ </section>
+ <div class="spread" data-art="bridge" aria-hidden="true"></div>
+ <section id="connect" data-art="connect" data-name="接入观澜">
+  <article>
+   <div class="tag">开源免费　·　MIT</div>
+   <h2>给你的 AI 助理，<br><em>添一双眼睛。</em></h2>
+   <p>把这句话交给能运行本机命令的助理，<br>或选择用命令行、MCP 自行接入。</p>
+   <div class="tabs" id="ways" aria-label="接入方式"><button>交给助理</button><button>命令行</button><button>MCP</button></div>
+   <button id="install"><span></span><b class="copy"></b></button>
+   <div class="actions"><button class="link" data-info="install">完整步骤与验证 <i>↗</i></button><button class="link" data-info="faq">常见问题 <i>↗</i></button></div>
+   <div id="downloads">
+    <h3>安装与更新</h3>
+    <div>
+     <a data-bundle="installer">在线安装器 ↓</a>
+     <a data-bundle="upgrade">增量升级包 ↓</a>
+     <a data-bundle="complete">完整资料包 ↓</a>
+     <a data-bundle="offline-macos-arm64-cp312">Mac 离线包 ↓</a>
+     <a data-bundle="skills" target="_blank" rel="noopener">选择 Skill ↗</a>
+     <a href="https://github.com/shenyangs/Guanlan/blob/main/docs/update.md" target="_blank" rel="noopener">更新指南 ↗</a>
+    </div>
+    <p>在线安装器支持断点续传。Mac 离线包适用于 Apple Silicon 和 Python 3.12。使用 MCP 时，升级后请重新连接客户端。</p>
+   </div>
+  </article>
+  <footer><span>Guanlan v0.11.4</span><a href="https://github.com/shenyangs/Guanlan/blob/main/docs/agent-usage.md" target="_blank" rel="noopener">文档 ↗</a><a href="https://github.com/shenyangs/Guanlan/releases" target="_blank" rel="noopener">版本记录 ↗</a><a href="https://pypi.org/project/guanlan/" target="_blank" rel="noopener">PyPI ↗</a><a href="#first">回到顶部 ↑</a></footer>
+ </section>
+</main></aside>
+<div id="quote" hidden><img data-src="assets/coast/attention-p5-6b0508e87c.png" alt="论文原页"></div>
+<dialog aria-labelledby="modalTitle">
+ <div class="dialogHead"><div class="logo"><svg class="seal" viewBox="238 150 548 548" aria-hidden="true"><rect x="238" y="150" width="548" height="548" rx="58" fill="currentColor"/><rect x="278" y="190" width="468" height="468" rx="29" fill="none" stroke="#fff7e4" stroke-width="15"/><g transform="translate(-14 -20)">
+
+    <path d="M346 364 C410 306 496 288 580 322 C636 344 682 384 712 424" fill="none" stroke="#ffe8cf" stroke-width="28" stroke-linecap="round"/>
+    <path d="M346 364 C410 422 496 440 580 406 C636 384 682 344 712 304" fill="none" stroke="#ffe8cf" stroke-width="28" stroke-linecap="round" opacity="0.92"/>
+    <circle cx="512" cy="364" r="31" fill="none" stroke="#ffe8cf" stroke-width="21"/>
+    <circle cx="512" cy="364" r="9" fill="#ffe8cf"/>
+
+
+    <path d="M356 506 C424 470 496 514 564 484 C612 462 650 462 692 444" fill="none" stroke="#ffe8cf" stroke-width="25" stroke-linecap="round"/>
+    <path d="M356 566 C426 532 502 572 578 542 C622 524 656 526 692 514" fill="none" stroke="#ffe8cf" stroke-width="21" stroke-linecap="round" opacity="0.92"/>
+    <path d="M364 620 C436 596 514 624 596 604 C636 594 666 594 694 590" fill="none" stroke="#ffe8cf" stroke-width="17" stroke-linecap="round" opacity="0.80"/>
+
+
+    <circle cx="566" cy="484" r="10" fill="#ffe8cf" opacity="0.92"/>
+  </g></svg><strong>观澜</strong><i>GUANLAN</i></div><button id="close" aria-label="关闭"></button></div>
+ <div id="modalBody"><h2 id="modalTitle"></h2><div id="modalText"></div></div>
+</dialog>
+<div id="toast" role="status"></div>
+<noscript>请启用 JavaScript 查看观澜的交互演示。</noscript>
+</body>
 </html>

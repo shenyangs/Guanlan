@@ -1,6 +1,6 @@
 [project]
 name = "guanlan"
-version = "0.11.3"
+version = "0.11.4"
 description = "Guanlan: a China-aware source and platform router for AI agents."
 readme = "README.md"
 license = {text = "MIT"}
@@ -99,6 +99,9 @@ packages = ["guanlan"]
 "guanlan/browser_bridge/extension/icons/icon-32.png" = "guanlan/browser_bridge/extension/icons/icon-32.png"
 "guanlan/browser_bridge/extension/icons/icon-48.png" = "guanlan/browser_bridge/extension/icons/icon-48.png"
 "guanlan/browser_bridge/extension/icons/icon-128.png" = "guanlan/browser_bridge/extension/icons/icon-128.png"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/website"]
 
 [tool.hatch.build.targets.sdist.force-include]
 "scripts/data/care-pages.txt" = "scripts/data/care-pages.txt"
