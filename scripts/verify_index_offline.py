@@ -91,7 +91,8 @@ def run(work, out):
             execute(bare, "--index-only", fail=True)
         assert not network.exists()
         for _ in range(5):
-            assert "test: offline" in execute(bare, fail=True)
+            failure = execute(bare, fail=True)
+            assert failure.count("重试 ") == 4 and "重新运行同一安装器可继续" in failure
             assert not (store / "current.json").exists()
             if mode == "upgrade":
                 execute(
@@ -99,8 +100,8 @@ def run(work, out):
                     "from guanlan import __version__;from guanlan.web.zh_reference import search;assert __version__=='0.11.0' and search('光合作用是什么',3)",
                 )
         attempts = network.read_text().splitlines()
-        assert len(attempts) == 5
-        print(mode, "offline failures safely rejected", len(attempts), flush=True)
+        assert attempts == ["urllib.Request"] * 25
+        print(mode, "5 offline runs safely rejected, blocked requests", len(attempts), flush=True)
         for f in app.parent.glob("*.xz"):
             if mode == "fresh" or f.name.endswith((".whl.xz", ".delta.xz")):
                 shutil.copyfile(f, folder / f.name)

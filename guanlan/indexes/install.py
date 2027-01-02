@@ -19,14 +19,22 @@ import sys
 import tempfile
 import uuid
 import zipfile
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from http.client import HTTPException
 from importlib import metadata
 from pathlib import Path
-from urllib.parse import urlsplit
-from urllib.request import urlopen
 
-from . import ARTICLES, FILES, MIN_REVISION, REFERENCE, articles, read_pointer, reference, store
+from . import (
+    ARTICLES,
+    FILES,
+    MIN_REVISION,
+    REFERENCE,
+    articles,
+    download,
+    read_pointer,
+    reference,
+    store,
+)
 
 
 def sha(path: Path) -> str:
@@ -37,29 +45,19 @@ def sha(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _allowed(url: str) -> bool:
-    parsed = urlsplit(url)
-    return parsed.scheme == "https" or (
-        parsed.scheme == "http" and parsed.hostname in {"::1", "127.0.0.1", "localhost"}
-    )
-
-
 def fetch(source: str, item: dict, folder: Path) -> Path:
     name = item["name"]
     if name != Path(name).name or name in {"", ".", ".."}:
         raise ValueError("invalid release file name")
     dest = folder / name
     if "://" in source:
-        if not _allowed(source):
-            raise ValueError("HTTPS required")
-        stream = urlopen(source.rstrip("/") + "/" + name, timeout=30)
-    else:
-        stream = (Path(source) / name).open("rb")
+        part = download.receive(source.rstrip("/") + "/" + name, item, folder.parent / "downloads")
+        print(f"已校验 {name} {item['size']} bytes", flush=True)
+        return part
+    stream = (Path(source) / name).open("rb")
     remaining = item["size"]
     digest = hashlib.sha256()
     with stream, dest.open("xb") as out:
-        if hasattr(stream, "geturl") and not _allowed(stream.geturl()):
-            raise ValueError("unsafe redirect")
         while chunk := stream.read(min(1024 * 1024, remaining + 1)):
             remaining -= len(chunk)
             if remaining < 0:
@@ -112,7 +110,7 @@ def _lock(root):
         yield
 
 
-def _prepare(manifest, source, stage, prior, program_only):
+def _prepare(manifest, acquire, stage, prior, program_only):
     """Write only to staging. Never modify an active SQLite/mmap inode."""
     folder = stage / "indexes"
     folder.mkdir()
@@ -147,7 +145,7 @@ def _prepare(manifest, source, stage, prior, program_only):
             if digest and not delta and known not in spec["known"].values():
                 raise ValueError(f"无法验证 {name} 基线，未自动下载全包。可用 --full 修复")
             item = delta or spec["full"]
-            raw = _unpack(fetch(source, item, stage), item)
+            raw = _unpack(acquire(item), item)
             if name == ARTICLES:
                 articles.restore(
                     raw, output, old if delta else None, verified_copy=digest in spec["known"]
@@ -237,6 +235,15 @@ def install(manifest, source: str, *, index_only=False, program_only=False, full
     revision = manifest["revision"]
     with _lock(root), tempfile.TemporaryDirectory(dir=root) as tmp:
         stage = Path(tmp)
+        # Keep verified downloads across interruptions, including a later pip/uv failure.
+        downloads = []
+
+        def acquire(item):
+            archive = fetch(source, item, stage)
+            if "://" in source:
+                downloads.append(archive)
+            return archive
+
         installed = _installed(uv)
         bundled = installed.locate_file("guanlan/data") if installed else None
         if index_only and (not installed or not (bundled.parent / "indexes/__init__.py").is_file()):
@@ -274,13 +281,13 @@ def install(manifest, source: str, *, index_only=False, program_only=False, full
             if not full and (root / "current.json").exists() and not active:
                 raise ValueError("本地索引不完整，请用 --full 修复")
             prior = None if full else (active[0] if active else bundled)
-            data = _prepare(manifest, source, stage, prior, program_only)
+            data = _prepare(manifest, acquire, stage, prior, program_only)
             revision = data["revision"]
         program = None
         offline = None
         if not index_only and (full or not installed or installed.version != manifest["version"]):
-            archive = fetch(source, manifest["program"], stage)
-            program = archive.with_suffix("")
+            archive = acquire(manifest["program"])
+            program = stage / Path(manifest["program"]["name"]).stem
             program.write_bytes(_unpack(archive, manifest["program"]))
             if "offline" in manifest:
                 if "://" in source:
@@ -305,6 +312,9 @@ def install(manifest, source: str, *, index_only=False, program_only=False, full
                 _atomic(root, "previous.json", active[1])
             _atomic(root, "current.json", data)
             _atomic(root, f"{revision}.json", data)
+        for part in downloads:
+            with suppress(OSError):
+                part.unlink()
         print(
             f"观澜 {installed.version if index_only else manifest['version']} · 索引 {revision} 就绪"
         )

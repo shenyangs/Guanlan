@@ -184,7 +184,7 @@ def test_failed_program_does_not_switch_data(tmp_path, monkeypatch):
     monkeypatch.setattr(install, "fetch", lambda source, item, stage: stage / "core.whl.xz")
     monkeypatch.setattr(install, "_unpack", lambda path, item: b"wheel")
 
-    def prepare(manifest, source, stage, prior, program_only):
+    def prepare(manifest, acquire, stage, prior, program_only):
         (stage / "indexes").mkdir()
         return {"revision": indexes.REVISION + 1, "directory": "c" * 32}
 
@@ -195,7 +195,12 @@ def test_failed_program_does_not_switch_data(tmp_path, monkeypatch):
     monkeypatch.setattr(install, "_install_program", fail)
     with pytest.raises(subprocess.CalledProcessError):
         install.install(
-            {"revision": indexes.REVISION + 1, "version": "0.11.1", "program": {}}, "offline"
+            {
+                "revision": indexes.REVISION + 1,
+                "version": "0.11.1",
+                "program": {"name": "core.whl.xz"},
+            },
+            "offline",
         )
     assert indexes.read_pointer(tmp_path, "current.json")[1] == current
 
@@ -208,9 +213,10 @@ def test_unknown_base_never_escalates_to_full(tmp_path, monkeypatch):
         "revision": indexes.REVISION,
         "files": {indexes.ARTICLES: {"identity": "y", "known": {}}},
     }
-    monkeypatch.setattr(install, "fetch", lambda *args: pytest.fail("unexpected download"))
     with pytest.raises(ValueError, match="--full"):
-        install._prepare(manifest, "offline", tmp_path, old, False)
+        install._prepare(
+            manifest, lambda item: pytest.fail("unexpected download"), tmp_path, old, False
+        )
 
 
 def test_contact_blocks_need_a_subject():
